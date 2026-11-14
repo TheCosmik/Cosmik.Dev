@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cosmik — Calendar</title>
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#07090a">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<link rel="stylesheet" href="cal/calendar.css">
+</head>
+<body>
+  <canvas id="space"></canvas>
+  <div class="grain"></div>
+  <div class="vignette"></div>
+
+  <a href="/api/logout" class="back-link">
+    <svg viewBox="0 0 24 24" width="14" height="14"><path d="M19 12H5M11 18l-6-6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    Exit
+  </a>
+
+  <nav class="page-tabs" id="nav-owner" hidden>
+    <a href="/home" class="page-tab">Home</a>
+    <a href="/calendar" class="page-tab is-active">Calendar</a>
+    <a href="/projects" class="page-tab">Projects</a>
+    <a href="/chat" class="page-tab">Live Stream</a>
+    <a href="/watching" class="page-tab">Watching</a>
+    <a href="/finance" class="page-tab">Finances</a>
+    <a href="/storage" class="page-tab">Storage</a>
+  </nav>
+  <nav class="page-tabs" id="nav-guest" hidden>
+    <a href="/watchlist" class="page-tab">Watchlist</a>
+    <a href="/calendar" class="page-tab is-active">Calendar</a>
+  </nav>
+
+  <main class="dashboard cal-dashboard">
+    <div class="cal-shell" id="cal-shell">
+      <aside class="cal-side" id="cal-side" aria-label="Calendar navigation">
+        <div class="cal-card cal-mini" id="cal-mini"></div>
+        <div class="cal-card">
+          <div class="cal-card-head">
+            <h3>My calendars</h3>
+            <button class="cal-icon-btn" id="cal-add-calendar" type="button" title="New calendar" aria-label="New calendar" hidden>+</button>
+          </div>
+          <div id="cal-cals" class="cal-cals"></div>
+        </div>
+      </aside>
+
+      <section class="cal-main" aria-label="Calendar">
+        <div class="cal-toolbar">
+          <button class="cal-btn cal-menu-btn" id="cal-menu" type="button" aria-label="Show calendars">☰</button>
+          <button class="cal-btn" id="cal-today" type="button">Today</button>
+          <div class="cal-step">
+            <button class="cal-btn" id="cal-prev" type="button" aria-label="Previous">‹</button>
+            <button class="cal-btn" id="cal-next" type="button" aria-label="Next">›</button>
+          </div>
+          <h2 class="cal-title" id="cal-title" aria-live="polite"></h2>
+          <div class="cal-search-wrap">
+            <input class="cal-search" id="cal-search" type="search" placeholder="Search events" aria-label="Search events" autocomplete="off" spellcheck="false">
+            <div class="cal-search-results" id="cal-search-results" hidden></div>
+          </div>
+          <div class="cal-seg" id="cal-views" role="tablist" aria-label="View">
+            <button type="button" role="tab" data-view="month">Month</button>
+            <button type="button" role="tab" data-view="week" id="cal-week-tab">Week</button>
+            <button type="button" role="tab" data-view="day">Day</button>
+            <button type="button" role="tab" data-view="agenda">Agenda</button>
+          </div>
+          <button class="cal-btn" id="cal-settings" type="button" aria-label="Settings" title="Settings">⚙</button>
+          <button class="cal-btn primary" id="cal-new" type="button">+ Create</button>
+        </div>
+
+        <form class="cal-quick" id="cal-quick" autocomplete="off">
+          <input id="cal-quick-input" type="text" maxlength="300" placeholder='Quick add: "Dinner friday 7pm" or "Gym every monday 6am"' aria-label="Quick add an event">
+          <div class="cal-quick-preview" id="cal-quick-preview" aria-live="polite"></div>
+        </form>
+
+        <div class="cal-view" id="cal-view" tabindex="-1"></div>
+      </section>
+    </div>
+  </main>
+
+  <div class="cal-pop" id="cal-pop" hidden></div>
+  <div class="cal-toast" id="cal-toast" hidden role="status"></div>
+
+  <script src="background.js"></script>
+  <script type="module" src="cal/app.js"></script>
+</body>
+</html>

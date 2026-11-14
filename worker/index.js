@@ -35,6 +35,7 @@ import {
 } from './watchlist.js';
 import { handleMediaSearch } from './media.js';
 import { handleClipsList, handleClipsAdd, handleClipsDelete } from './clips.js';
+import { handleCalendarApi, handleIcsFeed, runCalendarReminders } from './calendar.js';
 import {
   handleStorageState,
   handleFolderCreate,
@@ -60,6 +61,7 @@ export { ChatRoom } from './chat-room.js';
 export { FinanceStore } from './finance-store.js';
 export { WatchlistStore } from './watchlist-store.js';
 export { ClipsStore } from './clips-store.js';
+export { CalendarStore } from './calendar-store.js';
 export { StorageIndex } from './storage-index.js';
 
 const SESSION_DURATION_SECONDS = 60 * 60 * 24 * 7; // 7 days
@@ -69,7 +71,7 @@ const GUEST_SESSION_SECONDS = 60 * 60 * 24 * 30; // 30 days
 const LOGIN_MAX_ATTEMPTS = 5;
 const LOGIN_WINDOW_SECONDS = 300; // 5 minutes
 const TRACKED_LINKS = ['kick', 'twitch', 'x', 'discord'];
-const GATED_PAGES = new Set(['home', 'projects', 'chat', 'chat-popout', 'finance', 'storage', 'watching', 'clips', 'watchlist']);
+const GATED_PAGES = new Set(['home', 'projects', 'chat', 'chat-popout', 'finance', 'storage', 'watching', 'clips', 'watchlist', 'calendar']);
 
 // Cloudflare's asset serving resolves clean URLs (e.g. /chat) straight to
 // their .html file, so the gate has to recognize every spelling a request
@@ -510,6 +512,15 @@ export default {
       return handleFinanceDelete(request, env);
     }
 
+    if (url.pathname.startsWith('/api/calendar/')) {
+      return handleCalendarApi(request, env);
+    }
+
+    // Private .ics feeds for phone calendars; the long random token is the key.
+    if (url.pathname.startsWith('/ical/')) {
+      return handleIcsFeed(request, env);
+    }
+
     if (url.pathname === '/api/watchlist/list') {
       return handleWatchlistList(request, env);
     }
@@ -608,8 +619,8 @@ export default {
       const token = getCookieValue(cookieHeader, 'site_auth');
       const valid = env.SESSION_SECRET && (await verifySessionToken(token, env.SESSION_SECRET));
       const overlayOk = !valid && pageName === 'chat-popout' && (await hasOverlayKey(url, env));
-      // The shared watchlist page is the only page a guest login may open.
-      const guestOk = !valid && pageName === 'watchlist' && (await hasGuestSession(request, env));
+      // A guest login may open only the shared watchlist and calendar pages.
+      const guestOk = !valid && (pageName === 'watchlist' || pageName === 'calendar') && (await hasGuestSession(request, env));
       if (!valid && !overlayOk && !guestOk) {
         return Response.redirect(`${url.origin}/`, 302);
       }
@@ -631,6 +642,7 @@ export default {
     // the Discord dedupe state) whenever the two schedules coincide.
     if (event.cron === '* * * * *') {
       ctx.waitUntil(runLiveChecks(env, ctx));
+      ctx.waitUntil(runCalendarReminders(env).catch((err) => console.error('calendar reminders failed', err)));
     }
   }
 };

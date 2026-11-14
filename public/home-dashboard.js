@@ -140,6 +140,58 @@ async function renderFinance() {
   `;
 }
 
+// Next few events from the calendar (bills and holidays have their own places).
+async function renderCalendar() {
+  const el = document.getElementById('dash-calendar');
+  const boot = await fetchJson('/api/calendar/bootstrap');
+  if (!boot || boot.error) {
+    el.innerHTML = '<div class="dash-muted">Not configured yet.</div>';
+    return;
+  }
+  const tz = boot.tz || boot.effectiveTz || 'UTC';
+  const local = (d) => {
+    const p = {};
+    for (const part of new Intl.DateTimeFormat('en-US', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d)) p[part.type] = part.value;
+    return { date: `${p.year}-${p.month}-${p.day}`, minutes: Number(p.hour) * 60 + Number(p.minute) };
+  };
+  const now = local(new Date());
+  const addDays = (date, n) => new Date(Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10) + n)).toISOString().slice(0, 10);
+  const to = addDays(now.date, 13);
+  const data = await fetchJson(`/api/calendar/events?from=${now.date}&to=${to}`);
+  if (!data || !Array.isArray(data.occurrences)) {
+    el.innerHTML = '<div class="dash-muted">Could not load events.</div>';
+    return;
+  }
+
+  const nowLocal = `${now.date}T${String(Math.floor(now.minutes / 60)).padStart(2, '0')}:${String(now.minutes % 60).padStart(2, '0')}`;
+  const upcoming = data.occurrences
+    .filter((o) => !o.virtual && (o.allDay ? o.end >= now.date : o.end >= nowLocal))
+    .sort((a, b) => (a.start < b.start ? -1 : a.start > b.start ? 1 : 0))
+    .slice(0, 5);
+
+  if (!upcoming.length) {
+    el.innerHTML = '<div class="dash-muted">Nothing planned for the next two weeks.</div>';
+    return;
+  }
+  const weekday = (date) => new Date(date + 'T12:00:00Z').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const clock = (minutes) => {
+    const h = Math.floor(minutes / 60);
+    const m = minutes % 60;
+    return `${h % 12 === 0 ? 12 : h % 12}${m ? ':' + String(m).padStart(2, '0') : ''} ${h >= 12 ? 'PM' : 'AM'}`;
+  };
+  el.innerHTML = upcoming.map((o) => {
+    const date = o.start.slice(0, 10) < now.date ? now.date : o.start.slice(0, 10);
+    const diff = Math.round((Date.parse(date) - Date.parse(now.date)) / 86400000);
+    const when = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : weekday(date);
+    const time = o.allDay ? 'All day' : clock(Number(o.start.slice(11, 13)) * 60 + Number(o.start.slice(14, 16)));
+    return `
+      <div class="dash-row">
+        <span class="dash-row-label"><span class="dash-when${diff <= 1 ? ' is-soon' : ''}">${when}</span>${escapeHtml(o.title)}</span>
+        <span class="dash-value">${time}</span>
+      </div>`;
+  }).join('');
+}
+
 async function renderClicks() {
   const el = document.getElementById('dash-clicks');
   const stats = await fetchJson('/api/click-stats');
@@ -165,6 +217,7 @@ function renderProjects() {
 }
 
 setGreeting();
+renderCalendar();
 renderStreaming();
 renderStorage();
 renderFinance();

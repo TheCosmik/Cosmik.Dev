@@ -43,6 +43,10 @@ name = "CLIPS_STORE"
 class_name = "ClipsStore"
 
 [[durable_objects.bindings]]
+name = "CALENDAR_STORE"
+class_name = "CalendarStore"
+
+[[durable_objects.bindings]]
 name = "STORAGE_INDEX"
 class_name = "StorageIndex"
 
@@ -77,6 +81,10 @@ new_sqlite_classes = ["WatchlistStore"]
 [[migrations]]
 tag = "v7"
 new_sqlite_classes = ["ClipsStore"]
+
+[[migrations]]
+tag = "v8"
+new_sqlite_classes = ["CalendarStore"]
 
 [triggers]
 crons = ["*/5 * * * *", "* * * * *"]
