@@ -54,7 +54,7 @@ import {
   handlePreviewProxy,
   cleanupStalePendingUploads
 } from './storage.js';
-import { handleStudioApi, lockDown } from './studio.js';
+import { handleStudioApi, handleStudioPage } from './studio.js';
 import { handleStreamCurrent, handleStreamHistory, handleStreamSession } from './stream.js';
 export { StreamStats } from './stream-stats.js';
 export { TwitchChatSocket } from './twitch-socket.js';
@@ -63,6 +63,7 @@ export { FinanceStore } from './finance-store.js';
 export { WatchlistStore } from './watchlist-store.js';
 export { ClipsStore } from './clips-store.js';
 export { CalendarStore } from './calendar-store.js';
+export { StudioRoom } from './studio-room.js';
 export { StorageIndex } from './storage-index.js';
 
 const SESSION_DURATION_SECONDS = 60 * 60 * 24 * 7; // 7 days
@@ -621,6 +622,10 @@ export default {
     }
 
     const pageName = gatedPageName(url.pathname);
+    // The game has its own gate: the owner, or a guest with a live invite link.
+    if (pageName === 'studio') {
+      return (await handleStudioPage(request, env)) || Response.redirect(`${url.origin}/`, 302);
+    }
     if (GATED_PAGES.has(pageName)) {
       const cookieHeader = request.headers.get('cookie') || '';
       const token = getCookieValue(cookieHeader, 'site_auth');
@@ -633,7 +638,6 @@ export default {
       }
     }
 
-    if (pageName === 'studio') return lockDown(await env.ASSETS.fetch(request));
     return env.ASSETS.fetch(request);
   },
 

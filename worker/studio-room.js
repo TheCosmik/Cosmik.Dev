@@ -1,0 +1,141 @@
+// One shared visit to the studio game: the temporary invite link, and who is walking around.
+// Guests are untrusted. Everything they send is checked here before anyone else sees it.
+import { timingSafeStringEqual } from '../lib/verify-session.js';
+
+const MAX_HOURS = 12;
+const EMPTY_MINUTES = 10; // how long the link lasts once the owner has left
+const MAX_PLAYERS = 16;
+const ENDED = 4001;
+
+const json = (data) => new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } });
+const num = (v, max) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= max;
+const nums = (a, count, max) => Array.isArray(a) && a.length === count && a.every((v) => num(v, max));
+
+function cleanName(name, role) {
+  const n = String(name || '').normalize('NFKC').replace(/[^\p{L}\p{N}\p{P}\p{S} ]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 20) || 'Guest';
+  return role !== 'owner' && /^c[o0]sm[i1l]+k$/i.test(n) ? 'Not Cosmik' : n;
+}
+
+// Only these shapes are passed on, rebuilt field by field.
+function cleanEvent(e) {
+  if (e?.k === 'swing') return { k: 'swing' };
+  if (e?.k === 'feed' && nums(e.f, 3, 20) && num(e.x, 6)) return { k: 'feed', f: e.f, x: e.x };
+  if (e?.k === 'punch' && typeof e.w === 'string' && /^[\w-]{1,40}\/\d{1,2}$/.test(e.w) && nums(e.d, 2, 1.01) && num(e.f, 1.4)) return { k: 'punch', w: e.w, d: e.d, f: e.f };
+  return null;
+}
+
+export class StudioRoom {
+  constructor(state) {
+    this.state = state;
+    this.rate = new Map(); // by visitor id
+  }
+
+  async invite() {
+    const i = await this.state.storage.get('invite');
+    return i && i.until > Date.now() ? i : null;
+  }
+
+  async fetch(request) {
+    const { pathname, searchParams } = new URL(request.url);
+    if (pathname === '/check') {
+      const i = await this.invite();
+      return json({ ok: Boolean(i) && (await timingSafeStringEqual(searchParams.get('token') || '', i.token)) });
+    }
+    if (pathname === '/invite') {
+      if (request.method === 'POST') {
+        const { on } = await request.json();
+        if (!on) await this.end();
+        else if (!(await this.invite())) {
+          const token = [...crypto.getRandomValues(new Uint8Array(18))].map((b) => b.toString(16).padStart(2, '0')).join('');
+          await this.state.storage.put('invite', { token, until: Date.now() + MAX_HOURS * 3600e3 });
+          await this.plan();
+        }
+      }
+      const i = await this.invite();
+      return json(i ? { on: true, token: i.token, until: i.until } : { on: false });
+    }
+    if (pathname === '/room') {
+      const role = request.headers.get('X-Studio-Role') === 'owner' ? 'owner' : 'guest';
+      if (!(await this.invite())) return new Response('ended', { status: 410 });
+      if (this.state.getWebSockets().length >= MAX_PLAYERS) return new Response('full', { status: 503 });
+      const [client, server] = Object.values(new WebSocketPair());
+      this.state.acceptWebSocket(server);
+      server.serializeAttachment({ role, id: crypto.randomUUID().slice(0, 8) });
+      return new Response(null, { status: 101, webSocket: client });
+    }
+    return new Response('not found', { status: 404 });
+  }
+
+  // Close at the time limit, or sooner if the owner has been gone for a while.
+  async plan(leaving) {
+    const i = await this.invite();
+    if (!i) return;
+    const here = this.state.getWebSockets().some((ws) => ws !== leaving && ws.deserializeAttachment()?.role === 'owner');
+    await this.state.storage.setAlarm(here ? i.until : Math.min(i.until, Date.now() + EMPTY_MINUTES * 60e3));
+  }
+  async alarm() { await this.end(); }
+  async end() {
+    await this.state.storage.delete('invite');
+    await this.state.storage.deleteAlarm();
+    for (const ws of this.state.getWebSockets()) ws.close(ENDED, 'ended');
+  }
+
+  others(except, message) {
+    const text = JSON.stringify(message);
+    for (const ws of this.state.getWebSockets()) {
+      if (ws === except || !ws.deserializeAttachment()?.name) continue;
+      try { ws.send(text); } catch { /* already closing */ }
+    }
+  }
+
+  tooFast(id) {
+    const now = Date.now(), r = this.rate.get(id) || { from: now, n: 0 };
+    if (now - r.from > 5000) { r.from = now; r.n = 0; }
+    r.n++;
+    this.rate.set(id, r);
+    return r.n > 200;
+  }
+
+  async webSocketMessage(ws, raw) {
+    const me = ws.deserializeAttachment();
+    if (!me || me.out) return;
+    if (typeof raw !== 'string' || raw.length > 1500 || this.tooFast(me.id)) {
+      ws.serializeAttachment({ ...me, out: true });
+      this.rate.delete(me.id);
+      return ws.close(1008, 'too much');
+    }
+    let m;
+    try { m = JSON.parse(raw); } catch { return; }
+    if (!m) return;
+    if (m.t === 'hi') {
+      if (me.name) return;
+      const view = (a) => ({ id: a.id, name: a.name, role: a.role, look: a.look, p: a.p });
+      const players = this.state.getWebSockets().filter((o) => o !== ws).map((o) => o.deserializeAttachment()).filter((a) => a?.name).map(view);
+      me.name = cleanName(m.name, me.role);
+      me.look = crypto.getRandomValues(new Uint8Array(1))[0] % 60;
+      ws.serializeAttachment(me);
+      ws.send(JSON.stringify({ t: 'you', id: me.id, players }));
+      this.others(ws, { t: 'join', p: view(me) });
+      if (me.role === 'owner') await this.plan();
+      return;
+    }
+    if (!me.name) return;
+    if (m.t === 'p' && nums(m.p, 4, 1e4)) {
+      const p = [m.p[0], m.p[1], m.p[2]].map((v) => Math.max(-40, Math.min(40, v))).concat(m.p[3]);
+      ws.serializeAttachment({ ...me, p });
+      this.others(ws, { t: 'p', id: me.id, p });
+    } else if (m.t === 'ev') {
+      const e = cleanEvent(m.e);
+      if (e) this.others(ws, { t: 'ev', id: me.id, e });
+    } else if (me.role === 'owner' && m.t === 'frames') this.others(ws, { t: 'frames' });
+    else if (me.role === 'owner' && m.t === 'state' && m.w && typeof m.w === 'object') this.others(ws, { t: 'state', w: m.w });
+  }
+
+  async webSocketClose(ws) {
+    const me = ws.deserializeAttachment();
+    if (me) this.rate.delete(me.id);
+    if (me?.name) this.others(ws, { t: 'left', id: me.id });
+    if (me?.role === 'owner') await this.plan(ws);
+  }
+  async webSocketError(ws) { await this.webSocketClose(ws); }
+}

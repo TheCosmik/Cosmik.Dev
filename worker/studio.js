@@ -3,6 +3,7 @@
 import { verifySessionToken, getCookieValue } from '../lib/verify-session.js';
 
 const KEY = 'studio:frames';
+const GUEST_COOKIE = 'studio_guest';
 const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 
 const json = (data, status = 200) =>
@@ -13,15 +14,59 @@ async function isOwner(request, env) {
   return Boolean(env.SESSION_SECRET && (await verifySessionToken(token, env.SESSION_SECRET)));
 }
 
+const room = (env, path, init) => env.STUDIO_ROOM.get(env.STUDIO_ROOM.idFromName('main')).fetch(`https://studio-room.internal${path}`, init);
+const validInvite = async (env, token) => /^[0-9a-f]{36}$/.test(token || '') && (await (await room(env, `/check?token=${token}`)).json()).ok;
+
+/** 'owner', 'guest' (holds a live invite) or null. */
+async function roleOf(request, env) {
+  if (await isOwner(request, env)) return 'owner';
+  return (await validInvite(env, getCookieValue(request.headers.get('cookie') || '', GUEST_COOKIE))) ? 'guest' : null;
+}
+
+/** Serves /studio and everything under it. Returns null when the visitor has no business here. */
+export async function handleStudioPage(request, env) {
+  const url = new URL(request.url);
+  const token = url.searchParams.get('invite');
+  let role = await roleOf(request, env);
+  if (token && role !== 'owner') {
+    if (!(await validInvite(env, token))) {
+      return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Cosmik Studio</title><body style="font:18px system-ui;background:#0d1015;color:#f4f6f9;display:grid;place-content:center;height:90vh;text-align:center"><h1>This invite has ended</h1><p>Ask for a new link to come back.</p>', { status: 410, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } });
+    }
+    return new Response(null, { status: 302, headers: { Location: `${url.origin}/studio/`, 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'Set-Cookie': `${GUEST_COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=43200` } });
+  }
+  if (!role) return null;
+  if (token) return Response.redirect(`${url.origin}/studio/`, 302);
+  return lockDown(await env.ASSETS.fetch(request), role, url);
+}
+
 export async function handleStudioApi(request, env) {
-  if (!(await isOwner(request, env))) return json({ error: 'Please log in again.' }, 401);
+  const role = await roleOf(request, env);
+  if (!role) return json({ error: 'Please log in again.' }, 401);
   const site = request.headers.get('Sec-Fetch-Site');
   if (site && site !== 'same-origin' && site !== 'none') return json({ error: 'forbidden' }, 403);
   const url = new URL(request.url);
-  if (url.pathname === '/api/studio/image' && request.method === 'GET') return fetchPicture(url.searchParams.get('url'));
+  if (url.pathname === '/api/studio/me') return json({ role, name: 'Cosmik' });
+  if (url.pathname === '/api/studio/room') {
+    if (request.headers.get('Upgrade') !== 'websocket' || request.headers.get('Origin') !== url.origin) return json({ error: 'forbidden' }, 403);
+    const headers = new Headers(request.headers);
+    headers.set('X-Studio-Role', role);
+    return room(env, '/room', { headers });
+  }
+  if (url.pathname === '/api/studio/invite' && role === 'owner') {
+    if (request.method === 'POST' && request.headers.get('Origin') !== url.origin) return json({ error: 'forbidden' }, 403);
+    const post = request.method === 'POST' && { method: 'POST', body: JSON.stringify({ on: (await request.json().catch(() => ({}))).on === true }) };
+    const i = await (await room(env, '/invite', post || undefined)).json();
+    return json(i.on ? { on: true, until: i.until, link: `${url.origin}/studio/?invite=${i.token}` } : { on: false });
+  }
+  if (url.pathname === '/api/studio/image' && request.method === 'GET') {
+    const link = url.searchParams.get('url');
+    // Guests may only load pictures that are already hanging, not fetch any address they like.
+    if (role !== 'owner' && !Object.values((await env.COSMIK_KV.get(KEY, 'json')) || {}).some((f) => f.url && f.url === link)) return json({ error: 'not found' }, 404);
+    return fetchPicture(link);
+  }
   if (url.pathname === '/api/studio/frames') {
     if (request.method === 'GET') return json({ frames: (await env.COSMIK_KV.get(KEY, 'json')) || {} });
-    if (request.method === 'PUT' && request.headers.get('Origin') === url.origin) {
+    if (request.method === 'PUT' && role === 'owner' && request.headers.get('Origin') === url.origin) {
       const text = await request.text();
       if (text.length > 200000) return json({ error: 'too large' }, 413);
       let frames;
@@ -66,8 +111,11 @@ async function fetchPicture(link) {
 }
 
 /** The game can give work to Claude on the owner's PC, so its page only runs its own code. */
-export function lockDown(response) {
+function lockDown(response, role, url) {
+  const ws = `${url.protocol === 'https:' ? 'wss' : 'ws'}://${url.host}`;
   const res = new Response(response.body, response);
-  res.headers.set('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ws://localhost:5190; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+  res.headers.set('Content-Security-Policy', `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ${ws}${role === 'owner' ? ' ws://localhost:5190' : ''}; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`);
+  res.headers.set('Cache-Control', 'private, no-cache');
+  res.headers.set('Referrer-Policy', 'no-referrer');
   return res;
 }

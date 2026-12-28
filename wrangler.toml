@@ -54,6 +54,10 @@ class_name = "StorageIndex"
 name = "STREAM_STATS"
 class_name = "StreamStats"
 
+[[durable_objects.bindings]]
+name = "STUDIO_ROOM"
+class_name = "StudioRoom"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["TwitchChatSocket"]
@@ -85,6 +89,10 @@ new_sqlite_classes = ["ClipsStore"]
 [[migrations]]
 tag = "v8"
 new_sqlite_classes = ["CalendarStore"]
+
+[[migrations]]
+tag = "v9"
+new_sqlite_classes = ["StudioRoom"]
 
 [triggers]
 crons = ["*/5 * * * *", "* * * * *"]
