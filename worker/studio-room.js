@@ -22,6 +22,10 @@ const cleanChat = (t) => (typeof t === 'string' ? t.normalize('NFC').replace(/[\
 // Voice chat: browsers introduce themselves to each other through here. The sound itself never comes this way.
 const CALL = { offer: 6000, answer: 6000, 'ice-o': 600, 'ice-a': 600, bye: 0 };
 
+// What someone looks like: how many choices there are for each part (LOOK in the game's people.js).
+const WEAR = [5, 8, 4, 11, 3, 2, 3, 2];
+const cleanWear = (w) => (Array.isArray(w) && w.length === WEAR.length && w.every((v, i) => Number.isInteger(v) && v >= 0 && v < WEAR[i]) ? w : undefined);
+
 // Only these shapes are passed on, rebuilt field by field.
 function cleanEvent(e) {
   if (e?.k === 'swing') return { k: 'swing' };
@@ -125,10 +129,11 @@ export class StudioRoom {
     if (!m) return;
     if (m.t === 'hi') {
       if (me.name) return;
-      const view = (a) => ({ id: a.id, name: a.name, role: a.role, look: a.look, p: a.p, mic: a.mic === true });
+      const view = (a) => ({ id: a.id, name: a.name, role: a.role, look: a.look, wear: a.wear, p: a.p, mic: a.mic === true });
       const players = this.state.getWebSockets().filter((o) => o !== ws).map((o) => o.deserializeAttachment()).filter((a) => a?.name).map(view);
       me.name = cleanName(m.name, me.role);
       me.look = crypto.getRandomValues(new Uint8Array(1))[0] % 60;
+      me.wear = cleanWear(m.wear);
       ws.serializeAttachment(me);
       ws.send(JSON.stringify({ t: 'you', id: me.id, players }));
       this.others(ws, { t: 'join', p: view(me) });
@@ -151,6 +156,11 @@ export class StudioRoom {
         ws.send(JSON.stringify({ t: 'said', text }));
         this.others(ws, { t: 'say', id: me.id, text });
       }
+    } else if (m.t === 'wear') {
+      const w = cleanWear(m.w);
+      if (!w) return;
+      ws.serializeAttachment({ ...me, wear: w });
+      this.others(ws, { t: 'wear', id: me.id, w });
     } else if (m.t === 'mic') {
       ws.serializeAttachment({ ...me, mic: m.on === true });
       this.others(ws, { t: 'mic', id: me.id, on: m.on === true });
