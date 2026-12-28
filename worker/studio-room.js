@@ -19,6 +19,9 @@ function cleanName(name, role) {
 // Chat is plain text: no line breaks, control characters or direction tricks.
 const cleanChat = (t) => (typeof t === 'string' ? t.normalize('NFC').replace(/[\p{Cc}\p{Cs}\u2028\u2029\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) : '');
 
+// Voice chat: browsers introduce themselves to each other through here. The sound itself never comes this way.
+const CALL = { offer: 6000, answer: 6000, 'ice-o': 600, 'ice-a': 600, bye: 0 };
+
 // Only these shapes are passed on, rebuilt field by field.
 function cleanEvent(e) {
   if (e?.k === 'swing') return { k: 'swing' };
@@ -111,7 +114,7 @@ export class StudioRoom {
   async webSocketMessage(ws, raw) {
     const me = ws.deserializeAttachment();
     if (!me || me.out) return;
-    if (typeof raw !== 'string' || raw.length > 1500 || this.tooFast(me.id)) {
+    if (typeof raw !== 'string' || raw.length > (raw.startsWith('{"t":"rtc"') ? 8000 : 1500) || this.tooFast(me.id)) {
       ws.serializeAttachment({ ...me, out: true });
       this.rate.delete(me.id);
       return ws.close(1008, 'too much');
@@ -121,7 +124,7 @@ export class StudioRoom {
     if (!m) return;
     if (m.t === 'hi') {
       if (me.name) return;
-      const view = (a) => ({ id: a.id, name: a.name, role: a.role, look: a.look, p: a.p });
+      const view = (a) => ({ id: a.id, name: a.name, role: a.role, look: a.look, p: a.p, mic: a.mic === true });
       const players = this.state.getWebSockets().filter((o) => o !== ws).map((o) => o.deserializeAttachment()).filter((a) => a?.name).map(view);
       me.name = cleanName(m.name, me.role);
       me.look = crypto.getRandomValues(new Uint8Array(1))[0] % 60;
@@ -147,6 +150,13 @@ export class StudioRoom {
         ws.send(JSON.stringify({ t: 'said', text }));
         this.others(ws, { t: 'say', id: me.id, text });
       }
+    } else if (m.t === 'mic') {
+      ws.serializeAttachment({ ...me, mic: m.on === true });
+      this.others(ws, { t: 'mic', id: me.id, on: m.on === true });
+    } else if (m.t === 'rtc') {
+      if (typeof m.d !== 'string' || !Object.hasOwn(CALL, m.k) || m.d.length > CALL[m.k]) return;
+      const to = this.state.getWebSockets().find((o) => o !== ws && o.deserializeAttachment()?.name && o.deserializeAttachment().id === m.to);
+      try { to?.send(JSON.stringify({ t: 'rtc', id: me.id, k: m.k, d: m.d })); } catch { /* already closing */ }
     } else if (me.role === 'owner' && m.t === 'frames') this.others(ws, { t: 'frames' });
     else if (me.role === 'owner' && m.t === 'state' && m.w && typeof m.w === 'object') this.others(ws, { t: 'state', w: m.w });
   }
