@@ -25,6 +25,7 @@ const CALL = { offer: 6000, answer: 6000, 'ice-o': 600, 'ice-a': 600, bye: 0 };
 // Only these shapes are passed on, rebuilt field by field.
 function cleanEvent(e) {
   if (e?.k === 'swing') return { k: 'swing' };
+  if (e?.k === 'lift' && [0, 1].includes(e.c) && [0, 1, 2].includes(e.a) && [0, 1, 2].includes(e.b)) return { k: 'lift', c: e.c, a: e.a, b: e.b };
   if (e?.k === 'feed' && nums(e.f, 3, 20) && num(e.x, 6)) return { k: 'feed', f: e.f, x: e.x };
   if (e?.k === 'punch' && typeof e.w === 'string' && /^[\w-]{1,40}\/\d{1,2}$/.test(e.w) && nums(e.d, 2, 1.01) && num(e.f, 1.4)) return { k: 'punch', w: e.w, d: e.d, f: e.f };
   return null;
@@ -135,8 +136,8 @@ export class StudioRoom {
       return;
     }
     if (!me.name) return;
-    if (m.t === 'p' && nums(m.p, 4, 1e4)) {
-      const p = [m.p[0], m.p[1], m.p[2]].map((v) => Math.max(-40, Math.min(40, v))).concat(m.p[3]);
+    if (m.t === 'p' && (nums(m.p, 4, 1e4) || nums(m.p, 5, 1e4))) {
+      const p = [m.p[0], m.p[1], m.p[2]].map((v) => Math.max(-40, Math.min(40, v))).concat(m.p[3], [1, 2].includes(m.p[4]) ? m.p[4] : 0); // the last number is the floor
       ws.serializeAttachment({ ...me, p });
       this.others(ws, { t: 'p', id: me.id, p });
     } else if (m.t === 'ev') {
