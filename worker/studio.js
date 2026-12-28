@@ -39,7 +39,14 @@ export async function handleStudioPage(request, env) {
   return lockDown(await env.ASSETS.fetch(request), role, url);
 }
 
+const relay = (env, path, init) => env.STUDIO_RELAY.get(env.STUDIO_RELAY.idFromName('main')).fetch(`https://studio-relay.internal${path}`, init);
+
 export async function handleStudioApi(request, env) {
+  // The helper on the owner's PC has no login; it proves itself with the key the owner registered.
+  if (new URL(request.url).pathname === '/api/studio/remote/host') {
+    if (request.headers.get('Upgrade') !== 'websocket' || request.headers.get('Origin')) return json({ error: 'forbidden' }, 403);
+    return relay(env, '/host', { headers: request.headers });
+  }
   const role = await roleOf(request, env);
   if (!role) return json({ error: 'Please log in again.' }, 401);
   const site = request.headers.get('Sec-Fetch-Site');
@@ -51,6 +58,18 @@ export async function handleStudioApi(request, env) {
     const headers = new Headers(request.headers);
     headers.set('X-Studio-Role', role);
     return room(env, '/room', { headers });
+  }
+  if (url.pathname.startsWith('/api/studio/remote') && role !== 'owner') return json({ error: 'forbidden' }, 403);
+  if (url.pathname === '/api/studio/remote/link') {
+    if (request.headers.get('Upgrade') !== 'websocket' || request.headers.get('Origin') !== url.origin) return json({ error: 'forbidden' }, 403);
+    return relay(env, '/client', { headers: request.headers });
+  }
+  if (url.pathname === '/api/studio/remote') {
+    if (request.method === 'GET') return relay(env, '/status');
+    if (request.method !== 'POST' || request.headers.get('Origin') !== url.origin) return json({ error: 'forbidden' }, 403);
+    const { hash } = await request.json().catch(() => ({}));
+    if (hash !== null && !/^[0-9a-f]{64}$/.test(hash || '')) return json({ error: 'bad data' }, 400);
+    return relay(env, '/set', { method: 'POST', body: JSON.stringify({ hash }) });
   }
   if (url.pathname === '/api/studio/invite' && role === 'owner') {
     if (request.method === 'POST' && request.headers.get('Origin') !== url.origin) return json({ error: 'forbidden' }, 403);

@@ -64,6 +64,7 @@ export { WatchlistStore } from './watchlist-store.js';
 export { ClipsStore } from './clips-store.js';
 export { CalendarStore } from './calendar-store.js';
 export { StudioRoom } from './studio-room.js';
+export { StudioRelay } from './studio-relay.js';
 export { StorageIndex } from './storage-index.js';
 
 const SESSION_DURATION_SECONDS = 60 * 60 * 24 * 7; // 7 days

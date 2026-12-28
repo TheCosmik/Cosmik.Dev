@@ -58,6 +58,10 @@ class_name = "StreamStats"
 name = "STUDIO_ROOM"
 class_name = "StudioRoom"
 
+[[durable_objects.bindings]]
+name = "STUDIO_RELAY"
+class_name = "StudioRelay"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["TwitchChatSocket"]
@@ -93,6 +97,10 @@ new_sqlite_classes = ["CalendarStore"]
 [[migrations]]
 tag = "v9"
 new_sqlite_classes = ["StudioRoom"]
+
+[[migrations]]
+tag = "v10"
+new_sqlite_classes = ["StudioRelay"]
 
 [triggers]
 crons = ["*/5 * * * *", "* * * * *"]
