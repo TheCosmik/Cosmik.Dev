@@ -23,12 +23,14 @@ const cleanChat = (t) => (typeof t === 'string' ? t.normalize('NFC').replace(/[\
 const CALL = { offer: 6000, answer: 6000, 'ice-o': 600, 'ice-a': 600, bye: 0 };
 
 // What someone looks like: how many choices there are for each part (LOOK in the game's people.js).
-const WEAR = [5, 8, 4, 11, 3, 2, 3, 2];
+const WEAR = [5, 8, 5, 11, 3, 2, 3, 2, 8];
 const cleanWear = (w) => (Array.isArray(w) && w.length === WEAR.length && w.every((v, i) => Number.isInteger(v) && v >= 0 && v < WEAR[i]) ? w : undefined);
 
 // Only these shapes are passed on, rebuilt field by field.
 function cleanEvent(e) {
   if (e?.k === 'swing') return { k: 'swing' };
+  if (e?.k === 'hold' && Number.isInteger(e.n) && e.n >= -1 && e.n < 6) return { k: 'hold', n: e.n };
+  if (e?.k === 'shot' && nums(e.b, 3, 100)) return { k: 'shot', b: e.b };
   if (e?.k === 'lift' && [0, 1].includes(e.c) && [0, 1, 2].includes(e.a) && [0, 1, 2].includes(e.b)) return { k: 'lift', c: e.c, a: e.a, b: e.b };
   if (e?.k === 'feed' && nums(e.f, 3, 20) && num(e.x, 6)) return { k: 'feed', f: e.f, x: e.x };
   if (e?.k === 'punch' && typeof e.w === 'string' && /^[\w-]{1,40}\/\d{1,2}$/.test(e.w) && nums(e.d, 2, 1.01) && num(e.f, 1.4)) return { k: 'punch', w: e.w, d: e.d, f: e.f };
