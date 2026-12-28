@@ -16,6 +16,9 @@ function cleanName(name, role) {
   return role !== 'owner' && /^c[o0]sm[i1l]+k$/i.test(n) ? 'Not Cosmik' : n;
 }
 
+// Chat is plain text: no line breaks, control characters or direction tricks.
+const cleanChat = (t) => (typeof t === 'string' ? t.normalize('NFC').replace(/[\p{Cc}\p{Cs}\u2028\u2029\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu, ' ').replace(/\s+/g, ' ').trim().slice(0, 200) : '');
+
 // Only these shapes are passed on, rebuilt field by field.
 function cleanEvent(e) {
   if (e?.k === 'swing') return { k: 'swing' };
@@ -88,6 +91,15 @@ export class StudioRoom {
     }
   }
 
+  // Eight chat messages in ten seconds is plenty.
+  chatty(id) {
+    const now = Date.now(), r = this.rate.get(id);
+    r.chat = (r.chat || []).filter((t) => now - t < 10000);
+    if (r.chat.length >= 8) return true;
+    r.chat.push(now);
+    return false;
+  }
+
   tooFast(id) {
     const now = Date.now(), r = this.rate.get(id) || { from: now, n: 0 };
     if (now - r.from > 5000) { r.from = now; r.n = 0; }
@@ -127,6 +139,14 @@ export class StudioRoom {
     } else if (m.t === 'ev') {
       const e = cleanEvent(m.e);
       if (e) this.others(ws, { t: 'ev', id: me.id, e });
+    } else if (m.t === 'say') {
+      const text = cleanChat(m.text);
+      if (!text) return;
+      if (this.chatty(me.id)) ws.send(JSON.stringify({ t: 'slow' }));
+      else {
+        ws.send(JSON.stringify({ t: 'said', text }));
+        this.others(ws, { t: 'say', id: me.id, text });
+      }
     } else if (me.role === 'owner' && m.t === 'frames') this.others(ws, { t: 'frames' });
     else if (me.role === 'owner' && m.t === 'state' && m.w && typeof m.w === 'object') this.others(ws, { t: 'state', w: m.w });
   }
