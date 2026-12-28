@@ -10,6 +10,7 @@ const ENDED = 4001;
 const json = (data) => new Response(JSON.stringify(data), { headers: { 'Content-Type': 'application/json' } });
 const num = (v, max) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= max;
 const nums = (a, count, max) => Array.isArray(a) && a.length === count && a.every((v) => num(v, max));
+const ids = (a, count) => Array.isArray(a) && a.length > 0 && a.length <= count && a.every((v) => Number.isInteger(v) && v >= 0 && v < 200); // things in the rage room
 
 function cleanName(name, role) {
   const n = String(name || '').normalize('NFKC').replace(/[^\p{L}\p{N}\p{P}\p{S} ]/gu, '').replace(/\s+/g, ' ').trim().slice(0, 20) || 'Guest';
@@ -30,8 +31,11 @@ const cleanWear = (w) => (Array.isArray(w) && w.length === WEAR.length && w.ever
 function cleanEvent(e) {
   if (e?.k === 'swing') return { k: 'swing' };
   if (e?.k === 'hold' && Number.isInteger(e.n) && e.n >= -1 && e.n < 6) return { k: 'hold', n: e.n };
+  if (e?.k === 'smash' && ids(e.i, 60) && num(e.d, 5) && e.d > 0 && nums(e.v, 2, 1.01)) return { k: 'smash', i: e.i, d: e.d, v: e.v };
+  if (e?.k === 'mend') return { k: 'mend' };
+  if (e?.k === 'rubble' && ids(e.b, 200)) return { k: 'rubble', b: e.b };
   if (e?.k === 'shot' && nums(e.b, 3, 100)) return { k: 'shot', b: e.b };
-  if (e?.k === 'lift' && [0, 1].includes(e.c) && [0, 1, 2].includes(e.a) && [0, 1, 2].includes(e.b)) return { k: 'lift', c: e.c, a: e.a, b: e.b };
+  if (e?.k === 'lift' && [0, 1].includes(e.c) && [0, 1, 2, 3].includes(e.a) && [0, 1, 2, 3].includes(e.b)) return { k: 'lift', c: e.c, a: e.a, b: e.b };
   if (e?.k === 'feed' && nums(e.f, 3, 20) && num(e.x, 6)) return { k: 'feed', f: e.f, x: e.x };
   if (e?.k === 'punch' && typeof e.w === 'string' && /^[\w-]{1,40}\/\d{1,2}$/.test(e.w) && nums(e.d, 2, 1.01) && num(e.f, 1.4)) return { k: 'punch', w: e.w, d: e.d, f: e.f };
   return null;
@@ -144,7 +148,7 @@ export class StudioRoom {
     }
     if (!me.name) return;
     if (m.t === 'p' && (nums(m.p, 4, 1e4) || nums(m.p, 5, 1e4))) {
-      const p = [m.p[0], m.p[1], m.p[2]].map((v) => Math.max(-40, Math.min(40, v))).concat(m.p[3], [1, 2].includes(m.p[4]) ? m.p[4] : 0); // the last number is the floor
+      const p = [m.p[0], m.p[1], m.p[2]].map((v) => Math.max(-40, Math.min(40, v))).concat(m.p[3], [1, 2, 3].includes(m.p[4]) ? m.p[4] : 0); // the last number is the floor
       ws.serializeAttachment({ ...me, p });
       this.others(ws, { t: 'p', id: me.id, p });
     } else if (m.t === 'ev') {
