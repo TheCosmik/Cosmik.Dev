@@ -52,14 +52,19 @@ function cleanEvent(e) {
   }
   if (e?.k === 'fish') { // fishing off the pier and in the pond
     if (e.a === 'rod' && [0, 1].includes(e.n)) return { k: 'fish', a: 'rod', n: e.n };
-    if (e.a === 'cast' && nums(e.p, 2, 120)) return { k: 'fish', a: 'cast', p: e.p };
+    if (e.a === 'cast' && nums(e.p, 2, 500)) return { k: 'fish', a: 'cast', p: e.p };
     if (e.a === 'hook' || e.a === 'in') return { k: 'fish', a: e.a };
     if (e.a === 'got' && Number.isInteger(e.f) && e.f >= 0 && e.f < 17 && num(e.w, 1000) && e.w > 0) return { k: 'fish', a: 'got', f: e.f, w: e.w, b: e.b === true };
     return null;
   }
+  if (e?.k === 'car' && [0, 1, 2].includes(e.n)) { // the cars: which one, which seat, then x, z and heading, speed and steering
+    if ((e.a === 'on' || e.a === 'off') && [0, 1].includes(e.s) && nums(e.p, 3, 500)) return { k: 'car', a: e.a, n: e.n, s: e.s, p: e.p };
+    if (e.a === 'at' && nums(e.p, 5, 500)) return { k: 'car', a: 'at', n: e.n, p: e.p };
+    return e.a === 'honk' ? { k: 'car', a: 'honk', n: e.n } : null;
+  }
   if (e?.k === 'ski') { // the jet ski: x, z and heading, then speed and steering
-    if ((e.a === 'on' || e.a === 'off') && nums(e.p, 3, 200)) return { k: 'ski', a: e.a, p: e.p };
-    if (e.a === 'at' && nums(e.p, 5, 200)) return { k: 'ski', a: 'at', p: e.p };
+    if ((e.a === 'on' || e.a === 'off') && nums(e.p, 3, 500)) return { k: 'ski', a: e.a, p: e.p };
+    if (e.a === 'at' && nums(e.p, 5, 500)) return { k: 'ski', a: 'at', p: e.p };
     if (e.a === 'home') return { k: 'ski', a: 'home' };
     return null;
   }
@@ -202,7 +207,7 @@ export class StudioRoom {
     }
     if (!me.name) return;
     if (m.t === 'p' && (nums(m.p, 4, 1e4) || nums(m.p, 5, 1e4))) {
-      const p = [m.p[0], m.p[1], m.p[2]].map((v) => Math.max(-120, Math.min(120, v))).concat(m.p[3], [1, 2, 3, 4, 5, 6].includes(m.p[4]) ? m.p[4] : 0); // the last number is the floor
+      const p = [[m.p[0], 245], [m.p[1], 120], [m.p[2], 500]].map(([v, far]) => Math.max(-far, Math.min(far, v))).concat(m.p[3], [1, 2, 3, 4, 5, 6].includes(m.p[4]) ? m.p[4] : 0); // the last number is the floor
       ws.serializeAttachment({ ...me, p });
       this.others(ws, { t: 'p', id: me.id, p });
     } else if (m.t === 'ev') {
