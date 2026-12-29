@@ -65,6 +65,7 @@ function cleanEvent(e) {
   }
   if (e?.k === 'meet' && typeof e.on === 'boolean') return { k: 'meet', on: e.on };
   if (e?.k === 'aide' && typeof e.on === 'boolean') return { k: 'aide', on: e.on }; // the assistant walks in or out
+  if (e?.k === 'chair' && typeof e.on === 'boolean') return { k: 'chair', on: e.on }; // the big chair in My Office
   if (e?.k === 'sit' && Number.isInteger(e.s) && e.s >= -1 && e.s < 300) return { k: 'sit', s: e.s }; // a seat in the theater
   if (e?.k === 'tee') { // the golf range: at a tee, a swing, the score, and leaving
     if (e.a === 'on' && Number.isInteger(e.b) && e.b >= 0 && e.b < 6) return { k: 'tee', a: 'on', b: e.b };
