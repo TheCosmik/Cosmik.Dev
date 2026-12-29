@@ -64,6 +64,7 @@ function cleanEvent(e) {
     return null;
   }
   if (e?.k === 'meet' && typeof e.on === 'boolean') return { k: 'meet', on: e.on };
+  if (e?.k === 'aide' && typeof e.on === 'boolean') return { k: 'aide', on: e.on }; // the assistant walks in or out
   if (e?.k === 'sit' && Number.isInteger(e.s) && e.s >= -1 && e.s < 300) return { k: 'sit', s: e.s }; // a seat in the theater
   if (e?.k === 'mend') return { k: 'mend' };
   if (e?.k === 'rubble' && ids(e.b, 200)) return { k: 'rubble', b: e.b };
@@ -199,7 +200,7 @@ export class StudioRoom {
       this.others(ws, { t: 'p', id: me.id, p });
     } else if (m.t === 'ev') {
       const e = cleanEvent(m.e);
-      if (e && (e.k !== 'meet' || me.role === 'owner')) this.others(ws, { t: 'ev', id: me.id, e });
+      if (e && (!['meet', 'aide'].includes(e.k) || me.role === 'owner')) this.others(ws, { t: 'ev', id: me.id, e });
     } else if (m.t === 'film') {
       if (!this.film.handle(m, me.name)) return;
       this.others(null, { t: 'film', s: this.film.view() });
