@@ -1,6 +1,7 @@
 // One shared visit to the studio game: the temporary invite link, and who is walking around.
 // Guests are untrusted. Everything they send is checked here before anyone else sees it.
 import { timingSafeStringEqual } from '../lib/verify-session.js';
+import { Tables } from '../lib/studio-tables.js';
 
 const MAX_HOURS = 12;
 const EMPTY_MINUTES = 10; // how long the link lasts once the owner has left
@@ -32,6 +33,15 @@ function cleanEvent(e) {
   if (e?.k === 'swing') return { k: 'swing' };
   if (e?.k === 'hold' && Number.isInteger(e.n) && e.n >= -1 && e.n < 6) return { k: 'hold', n: e.n };
   if (e?.k === 'smash' && ids(e.i, 60) && num(e.d, 5) && e.d > 0 && nums(e.v, 2, 1.01)) return { k: 'smash', i: e.i, d: e.d, v: e.v };
+  if (e?.k === 'pong') { // ping-pong in the lounge
+    if (e.a === 'sit' && [-1, 0, 1].includes(e.s)) return { k: 'pong', a: 'sit', s: e.s };
+    if (e.a === 'pad' && nums(e.p, 2, 3)) return { k: 'pong', a: 'pad', p: e.p };
+    if (e.a === 'hit' && nums(e.p, 3, 9) && nums(e.v, 3, 30)) return { k: 'pong', a: 'hit', p: e.p, v: e.v };
+    if (e.a === 'pt' && nums(e.s, 2, 99) && e.s.every((v) => Number.isInteger(v) && v >= 0) && [0, 1].includes(e.w) && ['out', 'miss'].includes(e.y)) return { k: 'pong', a: 'pt', s: e.s, w: e.w, y: e.y };
+    if (e.a === 'new') return { k: 'pong', a: 'new' };
+    return null;
+  }
+  if (e?.k === 'arc' && [0, 1, 2].includes(e.g) && Number.isInteger(e.s) && e.s > 0 && e.s < 1e7) return { k: 'arc', g: e.g, s: e.s, old: e.old === true };
   if (e?.k === 'out') return { k: 'out' };
   if (e?.k === 'won' && num(e.s, 3600) && e.s > 0) return { k: 'won', s: e.s };
   if (e?.k === 'mend') return { k: 'mend' };
@@ -47,6 +57,8 @@ export class StudioRoom {
   constructor(state) {
     this.state = state;
     this.rate = new Map(); // by visitor id
+    // Shared casino tables live in memory. A slow heartbeat keeps this object awake while anyone is at one.
+    this.tables = new Tables({ tell: (m) => { this.others(null, m); this.beat(); }, later: (fn, ms) => { const t = setTimeout(fn, ms); return () => clearTimeout(t); } });
   }
 
   async invite() {
@@ -107,6 +119,11 @@ export class StudioRoom {
     }
   }
 
+  beat() {
+    if (this.tables.busy && !this.pulse) this.pulse = setInterval(() => this.beat(), 5000);
+    else if (!this.tables.busy && this.pulse) { clearInterval(this.pulse); this.pulse = null; }
+  }
+
   // Eight chat messages in ten seconds is plenty.
   chatty(id) {
     const now = Date.now(), r = this.rate.get(id);
@@ -144,6 +161,7 @@ export class StudioRoom {
       me.wear = cleanWear(m.wear);
       ws.serializeAttachment(me);
       ws.send(JSON.stringify({ t: 'you', id: me.id, players }));
+      for (const s of this.tables.all()) ws.send(JSON.stringify({ t: 'tab', s }));
       this.others(ws, { t: 'join', p: view(me) });
       if (me.role === 'owner') await this.plan();
       return;
@@ -156,7 +174,8 @@ export class StudioRoom {
     } else if (m.t === 'ev') {
       const e = cleanEvent(m.e);
       if (e) this.others(ws, { t: 'ev', id: me.id, e });
-    } else if (m.t === 'say') {
+    } else if (m.t === 'tab') this.tables.handle(me.id, me.name, m);
+    else if (m.t === 'say') {
       const text = cleanChat(m.text);
       if (!text) return;
       if (this.chatty(me.id)) ws.send(JSON.stringify({ t: 'slow' }));
@@ -182,7 +201,7 @@ export class StudioRoom {
 
   async webSocketClose(ws) {
     const me = ws.deserializeAttachment();
-    if (me) this.rate.delete(me.id);
+    if (me) { this.rate.delete(me.id); this.tables.leave(me.id); }
     if (me?.name) this.others(ws, { t: 'left', id: me.id });
     if (me?.role === 'owner') await this.plan(ws);
   }
