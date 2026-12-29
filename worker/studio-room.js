@@ -2,6 +2,7 @@
 // Guests are untrusted. Everything they send is checked here before anyone else sees it.
 import { timingSafeStringEqual } from '../lib/verify-session.js';
 import { Tables } from '../lib/studio-tables.js';
+import { Film } from '../lib/studio-film.js';
 
 const MAX_HOURS = 12;
 const EMPTY_MINUTES = 10; // how long the link lasts once the owner has left
@@ -63,10 +64,11 @@ function cleanEvent(e) {
     return null;
   }
   if (e?.k === 'meet' && typeof e.on === 'boolean') return { k: 'meet', on: e.on };
+  if (e?.k === 'sit' && Number.isInteger(e.s) && e.s >= -1 && e.s < 300) return { k: 'sit', s: e.s }; // a seat in the theater
   if (e?.k === 'mend') return { k: 'mend' };
   if (e?.k === 'rubble' && ids(e.b, 200)) return { k: 'rubble', b: e.b };
   if (e?.k === 'shot' && nums(e.b, 3, 100)) return { k: 'shot', b: e.b };
-  if (e?.k === 'lift' && [0, 1].includes(e.c) && [0, 1, 2, 3, 4].includes(e.a) && [0, 1, 2, 3, 4].includes(e.b)) return { k: 'lift', c: e.c, a: e.a, b: e.b };
+  if (e?.k === 'lift' && [0, 1].includes(e.c) && [0, 1, 2, 3, 4, 5].includes(e.a) && [0, 1, 2, 3, 4, 5].includes(e.b)) return { k: 'lift', c: e.c, a: e.a, b: e.b };
   if (e?.k === 'feed' && nums(e.f, 3, 20) && num(e.x, 6)) return { k: 'feed', f: e.f, x: e.x };
   if (e?.k === 'punch' && typeof e.w === 'string' && /^[\w-]{1,40}\/\d{1,2}$/.test(e.w) && nums(e.d, 2, 1.01) && num(e.f, 1.4)) return { k: 'punch', w: e.w, d: e.d, f: e.f };
   return null;
@@ -76,6 +78,8 @@ export class StudioRoom {
   constructor(state) {
     this.state = state;
     this.rate = new Map(); // by visitor id
+    this.film = new Film();
+    state.blockConcurrencyWhile(async () => { this.film.s = (await state.storage.get('film')) || null; });
     // Shared casino tables live in memory. A slow heartbeat keeps this object awake while anyone is at one.
     this.tables = new Tables({ tell: (m) => { this.others(null, m); this.beat(); }, later: (fn, ms) => { const t = setTimeout(fn, ms); return () => clearTimeout(t); } });
   }
@@ -126,6 +130,8 @@ export class StudioRoom {
   async alarm() { await this.end(); }
   async end() {
     await this.state.storage.delete('invite');
+    await this.state.storage.delete('film');
+    this.film.s = null;
     await this.state.storage.deleteAlarm();
     for (const ws of this.state.getWebSockets()) ws.close(ENDED, 'ended');
   }
@@ -181,18 +187,23 @@ export class StudioRoom {
       ws.serializeAttachment(me);
       ws.send(JSON.stringify({ t: 'you', id: me.id, players }));
       for (const s of this.tables.all()) ws.send(JSON.stringify({ t: 'tab', s }));
+      ws.send(JSON.stringify({ t: 'film', s: this.film.view(), hi: true }));
       this.others(ws, { t: 'join', p: view(me) });
       if (me.role === 'owner') await this.plan();
       return;
     }
     if (!me.name) return;
     if (m.t === 'p' && (nums(m.p, 4, 1e4) || nums(m.p, 5, 1e4))) {
-      const p = [m.p[0], m.p[1], m.p[2]].map((v) => Math.max(-120, Math.min(120, v))).concat(m.p[3], [1, 2, 3, 4].includes(m.p[4]) ? m.p[4] : 0); // the last number is the floor
+      const p = [m.p[0], m.p[1], m.p[2]].map((v) => Math.max(-120, Math.min(120, v))).concat(m.p[3], [1, 2, 3, 4, 5].includes(m.p[4]) ? m.p[4] : 0); // the last number is the floor
       ws.serializeAttachment({ ...me, p });
       this.others(ws, { t: 'p', id: me.id, p });
     } else if (m.t === 'ev') {
       const e = cleanEvent(m.e);
       if (e && (e.k !== 'meet' || me.role === 'owner')) this.others(ws, { t: 'ev', id: me.id, e });
+    } else if (m.t === 'film') {
+      if (!this.film.handle(m, me.name)) return;
+      this.others(null, { t: 'film', s: this.film.view() });
+      await (this.film.s ? this.state.storage.put('film', this.film.s) : this.state.storage.delete('film'));
     } else if (m.t === 'tab') this.tables.handle(me.id, me.name, m);
     else if (m.t === 'say') {
       const text = cleanChat(m.text);
