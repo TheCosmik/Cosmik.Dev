@@ -1,6 +1,7 @@
 // Backend for /studio, the walkable office game. Built from the CosmikStudio project.
 // Claude itself runs on the owner's PC; the page talks to it directly, so nothing here touches code.
 import { verifySessionToken, getCookieValue } from '../lib/verify-session.js';
+import { siteStats } from './studio-stats.js';
 
 const KEY = 'studio:frames';
 const GUEST_COOKIE = 'studio_guest';
@@ -53,6 +54,7 @@ export async function handleStudioApi(request, env) {
   if (site && site !== 'same-origin' && site !== 'none') return json({ error: 'forbidden' }, 403);
   const url = new URL(request.url);
   if (url.pathname === '/api/studio/me') return json({ role, name: 'Cosmik' });
+  if (url.pathname === '/api/studio/stats' && request.method === 'GET') return json(await siteStats(env, role));
   if (url.pathname === '/api/studio/room') {
     if (request.headers.get('Upgrade') !== 'websocket' || request.headers.get('Origin') !== url.origin) return json({ error: 'forbidden' }, 403);
     const headers = new Headers(request.headers);
