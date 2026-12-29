@@ -44,6 +44,25 @@ function cleanEvent(e) {
   if (e?.k === 'arc' && [0, 1, 2].includes(e.g) && Number.isInteger(e.s) && e.s > 0 && e.s < 1e7) return { k: 'arc', g: e.g, s: e.s, old: e.old === true };
   if (e?.k === 'out') return { k: 'out' };
   if (e?.k === 'won' && num(e.s, 3600) && e.s > 0) return { k: 'won', s: e.s };
+  if (e?.k === 'red') { // red light, green light: a round starts, is under way, or is called off
+    if (e.a === 'reset') return { k: 'red', a: 'reset' };
+    if ((e.a === 'go' || e.a === 'on') && Number.isInteger(e.s) && e.s >= 0 && e.s < 1e6) return e.a === 'go' ? { k: 'red', a: 'go', s: e.s } : Number.isInteger(e.t) && e.t >= 0 && e.t < 4e5 ? { k: 'red', a: 'on', s: e.s, t: e.t } : null;
+    return null;
+  }
+  if (e?.k === 'fish') { // fishing off the pier and in the pond
+    if (e.a === 'rod' && [0, 1].includes(e.n)) return { k: 'fish', a: 'rod', n: e.n };
+    if (e.a === 'cast' && nums(e.p, 2, 120)) return { k: 'fish', a: 'cast', p: e.p };
+    if (e.a === 'hook' || e.a === 'in') return { k: 'fish', a: e.a };
+    if (e.a === 'got' && Number.isInteger(e.f) && e.f >= 0 && e.f < 17 && num(e.w, 1000) && e.w > 0) return { k: 'fish', a: 'got', f: e.f, w: e.w, b: e.b === true };
+    return null;
+  }
+  if (e?.k === 'ski') { // the jet ski: x, z and heading, then speed and steering
+    if ((e.a === 'on' || e.a === 'off') && nums(e.p, 3, 200)) return { k: 'ski', a: e.a, p: e.p };
+    if (e.a === 'at' && nums(e.p, 5, 200)) return { k: 'ski', a: 'at', p: e.p };
+    if (e.a === 'home') return { k: 'ski', a: 'home' };
+    return null;
+  }
+  if (e?.k === 'meet' && typeof e.on === 'boolean') return { k: 'meet', on: e.on };
   if (e?.k === 'mend') return { k: 'mend' };
   if (e?.k === 'rubble' && ids(e.b, 200)) return { k: 'rubble', b: e.b };
   if (e?.k === 'shot' && nums(e.b, 3, 100)) return { k: 'shot', b: e.b };
@@ -173,7 +192,7 @@ export class StudioRoom {
       this.others(ws, { t: 'p', id: me.id, p });
     } else if (m.t === 'ev') {
       const e = cleanEvent(m.e);
-      if (e) this.others(ws, { t: 'ev', id: me.id, e });
+      if (e && (e.k !== 'meet' || me.role === 'owner')) this.others(ws, { t: 'ev', id: me.id, e });
     } else if (m.t === 'tab') this.tables.handle(me.id, me.name, m);
     else if (m.t === 'say') {
       const text = cleanChat(m.text);
