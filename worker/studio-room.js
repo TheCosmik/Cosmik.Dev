@@ -64,9 +64,11 @@ function cleanEvent(e) {
     if (e.a === 'got' && Number.isInteger(e.f) && e.f >= 0 && e.f < 17 && num(e.w, 1000) && e.w > 0) return { k: 'fish', a: 'got', f: e.f, w: e.w, b: e.b === true };
     return null;
   }
-  if (e?.k === 'car' && [0, 1, 2].includes(e.n)) { // the cars: which one, which seat, then x, z and heading, speed and steering
-    if ((e.a === 'on' || e.a === 'off') && [0, 1].includes(e.s) && nums(e.p, 3, 500)) return { k: 'car', a: e.a, n: e.n, s: e.s, p: e.p };
-    if (e.a === 'at' && nums(e.p, 5, 500)) return { k: 'car', a: 'at', n: e.n, p: e.p };
+  if (e?.k === 'cave') return { k: 'cave' }; // someone opened the way in
+  if (e?.k === 'car' && [0, 1, 2, 3].includes(e.n)) { // the cars: which one, which seat, then x, z and heading, speed and steering; d: it is under the ground
+    const d = e.d === 1 ? { d: 1 } : {};
+    if ((e.a === 'on' || e.a === 'off') && [0, 1].includes(e.s) && nums(e.p, 3, 500)) return { k: 'car', a: e.a, n: e.n, s: e.s, p: e.p, ...d };
+    if (e.a === 'at' && nums(e.p, 5, 500)) return { k: 'car', a: 'at', n: e.n, p: e.p, ...d };
     return e.a === 'honk' ? { k: 'car', a: 'honk', n: e.n } : null;
   }
   if (e?.k === 'ski') { // the jet ski: x, z and heading, then speed and steering
