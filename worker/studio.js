@@ -40,6 +40,37 @@ async function voiceServers(env) {
   return STUN;
 }
 
+// The Graphic Studio's gallery for friends: web size copies the owner's own page puts here. Who made it and when, never what was asked.
+const PICS = 'studio:gallery';
+const picKey = (id, small) => `studio:pic:${id}${small ? ':s' : ''}`;
+const picType = (b) => (b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : b[0] === 0x89 && b[1] === 0x50 ? 'image/png' : String.fromCharCode(...b.slice(0, 4), ...b.slice(8, 12)) === 'RIFFWEBP' ? 'image/webp' : null);
+async function gallery(request, env, url, role) {
+  const id = url.pathname.slice('/api/studio/gallery'.length).replace(/^\//, ''), small = url.searchParams.has('small'), kv = env.COSMIK_KV;
+  if (id && !/^[0-9a-f]{16}$/.test(id)) return json({ error: 'not found' }, 404);
+  const list = (await kv.get(PICS, 'json')) || [];
+  if (request.method === 'GET') {
+    if (!id) return json({ items: list });
+    const body = list.some((i) => i.id === id) && (await kv.get(picKey(id, small), 'arrayBuffer'));
+    if (!body) return json({ error: 'not found' }, 404);
+    return new Response(body, { headers: { 'Content-Type': picType(new Uint8Array(body, 0, 12)) || 'application/octet-stream', 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "sandbox; default-src 'none'" } });
+  }
+  if (request.method !== 'PUT' || role !== 'owner' || request.headers.get('Origin') !== url.origin) return json({ error: 'forbidden' }, 403);
+  if (id) {
+    if (Number(request.headers.get('Content-Length')) > 5e6) return json({ error: 'too large' }, 413);
+    const body = await request.arrayBuffer();
+    if (body.byteLength > 5e6) return json({ error: 'too large' }, 413);
+    if (body.byteLength < 12 || !picType(new Uint8Array(body, 0, 12))) return json({ error: 'not a picture' }, 415);
+    await kv.put(picKey(id, small), body);
+    return json({ ok: true });
+  }
+  const { items } = await request.json().catch(() => ({}));
+  if (!Array.isArray(items) || items.length > 1000 || !items.every((i) => /^[0-9a-f]{16}$/.test(i?.id) && typeof i.by === 'string' && Number.isFinite(i.at))) return json({ error: 'bad data' }, 400);
+  await kv.put(PICS, JSON.stringify(items.map((i) => ({ id: i.id, by: i.by.slice(0, 40), at: i.at }))));
+  const kept = new Set(items.map((i) => i.id)); // what the owner took out of the folder goes from here too
+  await Promise.all(list.filter((i) => !kept.has(i.id)).slice(0, 200).flatMap((i) => [kv.delete(picKey(i.id)), kv.delete(picKey(i.id, true))]));
+  return json({ ok: true });
+}
+
 /** Serves /studio and everything under it. Returns null when the visitor has no business here. */
 export async function handleStudioPage(request, env) {
   const url = new URL(request.url);
@@ -102,6 +133,7 @@ export async function handleStudioApi(request, env) {
     if (role !== 'owner' && !Object.values((await env.COSMIK_KV.get(KEY, 'json')) || {}).some((f) => f.url && f.url === link)) return json({ error: 'not found' }, 404);
     return fetchPicture(link);
   }
+  if (url.pathname === '/api/studio/gallery' || url.pathname.startsWith('/api/studio/gallery/')) return gallery(request, env, url, role);
   if (url.pathname === '/api/studio/frames') {
     if (request.method === 'GET') return json({ frames: (await env.COSMIK_KV.get(KEY, 'json')) || {} });
     if (request.method === 'PUT' && role === 'owner' && request.headers.get('Origin') === url.origin) {
