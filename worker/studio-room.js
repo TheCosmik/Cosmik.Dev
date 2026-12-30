@@ -39,7 +39,7 @@ const things = (l, long, moved) => Array.isArray(l) && l.length > 0 && l.length 
 // Only these shapes are passed on, rebuilt field by field.
 function cleanEvent(e) {
   if (e?.k === 'swing') return { k: 'swing' };
-  if (e?.k === 'hold' && Number.isInteger(e.n) && e.n >= -1 && e.n < 6) return { k: 'hold', n: e.n };
+  if (e?.k === 'hold' && Number.isInteger(e.n) && e.n >= -1 && e.n < 7) return { k: 'hold', n: e.n };
   if (e?.k === 'smash' && ids(e.i, 60) && num(e.d, 5) && e.d > 0 && nums(e.v, 2, 1.01)) return { k: 'smash', i: e.i, d: e.d, v: e.v };
   if (e?.k === 'pong') { // ping-pong in the lounge
     if (e.a === 'sit' && [-1, 0, 1].includes(e.s)) return { k: 'pong', a: 'sit', s: e.s };
