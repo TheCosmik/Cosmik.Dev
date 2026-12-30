@@ -24,6 +24,22 @@ async function roleOf(request, env) {
   return (await validInvite(env, getCookieValue(request.headers.get('cookie') || '', GUEST_COOKIE))) ? 'guest' : null;
 }
 
+// Voice chat: how browsers find each other. Cloudflare's relay carries the sound where a direct call is refused; it needs a
+// TURN key (secrets TURN_KEY_ID and TURN_KEY_TOKEN). Without one, direct calls still work.
+const STUN = [{ urls: 'stun:stun.cloudflare.com:3478' }];
+async function voiceServers(env) {
+  if (!env.TURN_KEY_ID || !env.TURN_KEY_TOKEN) return STUN;
+  try {
+    const r = await fetch(`https://rtc.live.cloudflare.com/v1/turn/keys/${env.TURN_KEY_ID.trim()}/credentials/generate-ice-servers`, {
+      method: 'POST', headers: { Authorization: `Bearer ${env.TURN_KEY_TOKEN.trim()}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ ttl: 86400 }), signal: AbortSignal.timeout(3000)
+    });
+    const { iceServers } = r.ok ? await r.json() : {};
+    if (Array.isArray(iceServers) && iceServers.length) return iceServers;
+    console.error('voice relay refused', r.status);
+  } catch (e) { console.error('voice relay unreachable', e.name); }
+  return STUN;
+}
+
 /** Serves /studio and everything under it. Returns null when the visitor has no business here. */
 export async function handleStudioPage(request, env) {
   const url = new URL(request.url);
@@ -54,6 +70,7 @@ export async function handleStudioApi(request, env) {
   if (site && site !== 'same-origin' && site !== 'none') return json({ error: 'forbidden' }, 403);
   const url = new URL(request.url);
   if (url.pathname === '/api/studio/me') return json({ role, name: 'Cosmik' });
+  if (url.pathname === '/api/studio/ice' && request.method === 'GET') return json({ iceServers: await voiceServers(env) });
   if (url.pathname === '/api/studio/stats' && request.method === 'GET') return json(await siteStats(env, role));
   if (url.pathname === '/api/studio/room') {
     if (request.headers.get('Upgrade') !== 'websocket' || request.headers.get('Origin') !== url.origin) return json({ error: 'forbidden' }, 403);
