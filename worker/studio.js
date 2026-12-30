@@ -100,7 +100,8 @@ export async function handleStudioApi(request, env) {
   const site = request.headers.get('Sec-Fetch-Site');
   if (site && site !== 'same-origin' && site !== 'none') return json({ error: 'forbidden' }, 403);
   const url = new URL(request.url);
-  if (url.pathname === '/api/studio/me') return json({ role, name: 'Cosmik' });
+  // home: what a friend's home screen icon has to open, since it starts without this browser's cookies. Only they get it, and they came in with it.
+  if (url.pathname === '/api/studio/me') return json({ role, name: 'Cosmik', ...(role === 'guest' && { home: `/studio/?invite=${getCookieValue(request.headers.get('cookie') || '', GUEST_COOKIE)}` }) });
   if (url.pathname === '/api/studio/ice' && request.method === 'GET') return json({ iceServers: await voiceServers(env) });
   if (url.pathname === '/api/studio/stats' && request.method === 'GET') return json(await siteStats(env, role));
   if (url.pathname === '/api/studio/room') {
