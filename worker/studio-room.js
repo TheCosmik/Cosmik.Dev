@@ -29,6 +29,13 @@ const CALL = { offer: 6000, answer: 6000, 'ice-o': 600, 'ice-a': 600, bye: 0 };
 const WEAR = [5, 8, 5, 11, 3, 2, 3, 2, 8];
 const cleanWear = (w) => (Array.isArray(w) && w.length === WEAR.length && w.every((v, i) => Number.isInteger(v) && v >= 0 && v < WEAR[i]) ? w : undefined);
 
+// Things from the spawn menu, a few in one message. Each is a flat list: new ones are number, kind, colour, state, claim; moved ones are whose, number, claim, state.
+// Both end with x, y, z and four numbers for how it is turned. The kinds are TYPES in the game's props-rules.js.
+const whole = (v, max) => Number.isInteger(v) && v >= 0 && v < max, isId = (v) => typeof v === 'string' && /^[0-9a-f]{8}$/.test(v);
+const things = (l, long, moved) => Array.isArray(l) && l.length > 0 && l.length <= 14 && l.every((t) => Array.isArray(t) && t.length === long
+  && (moved ? isId(t[0]) && whole(t[1], 1e5) && whole(t[2], 1e6 + 1) && whole(t[3], 4) : whole(t[0], 1e5) && whole(t[1], 28) && whole(t[2], 8) && whole(t[3], 4) && whole(t[4], 1e6 + 1))
+  && nums(t.slice(-7, -4), 3, 4000) && nums(t.slice(-4), 4, 1.01));
+
 // Only these shapes are passed on, rebuilt field by field.
 function cleanEvent(e) {
   if (e?.k === 'swing') return { k: 'swing' };
@@ -77,6 +84,12 @@ function cleanEvent(e) {
     if (e.a === 'hit' && [0, 1, 2, 3, 4].includes(e.c) && num(e.p, 1) && e.p >= 0 && num(e.y, 0.7) && num(e.e, 1)) return { k: 'tee', a: 'hit', c: e.c, p: e.p, y: e.y, e: e.e };
     if (e.a === 'pts' && [0, 1, 2, 3, 4, 5].includes(e.g) && Number.isInteger(e.n) && e.n >= 0 && e.n < 1e4 && Number.isInteger(e.s) && e.s >= 0 && e.s < 1e5) return { k: 'tee', a: 'pts', g: e.g, n: e.n, s: e.s };
     return e.a === 'off' ? { k: 'tee', a: 'off' } : null;
+  }
+  if (e?.k === 'prop') { // things from the spawn menu
+    if (e.a === 'new' && things(e.l, 12, 0)) return { k: 'prop', a: 'new', l: e.l };
+    if (e.a === 'at' && things(e.l, 11, 1)) return { k: 'prop', a: 'at', l: e.l };
+    if ((e.a === 'del' || e.a === 'boom') && isId(e.m) && whole(e.n, 1e5)) return { k: 'prop', a: e.a, m: e.m, n: e.n };
+    return e.a === 'clear' ? { k: 'prop', a: 'clear', all: e.all === true } : null;
   }
   if (e?.k === 'mend') return { k: 'mend' };
   if (e?.k === 'rubble' && ids(e.b, 200)) return { k: 'rubble', b: e.b };
@@ -212,7 +225,7 @@ export class StudioRoom {
       this.others(ws, { t: 'p', id: me.id, p });
     } else if (m.t === 'ev') {
       const e = cleanEvent(m.e);
-      if (e && (!['meet', 'aide'].includes(e.k) || me.role === 'owner')) this.others(ws, { t: 'ev', id: me.id, e });
+      if (e && (!['meet', 'aide'].includes(e.k) || me.role === 'owner') && !(e.k === 'prop' && e.all && me.role !== 'owner')) this.others(ws, { t: 'ev', id: me.id, e });
     } else if (m.t === 'film') {
       if (!this.film.handle(m, me.name)) return;
       this.others(null, { t: 'film', s: this.film.view() });
