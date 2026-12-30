@@ -135,7 +135,7 @@ async function fetchPicture(link) {
 function lockDown(response, role, url) {
   const ws = `${url.protocol === 'https:' ? 'wss' : 'ws'}://${url.host}`;
   const res = new Response(response.body, response);
-  res.headers.set('Content-Security-Policy', `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ${ws}${role === 'owner' ? ' ws://localhost:5190' : ''}; frame-src https://www.youtube-nocookie.com; media-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`);
+  res.headers.set('Content-Security-Policy', `default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' ${ws}${role === 'owner' ? ' ws://localhost:5190' : ''}; frame-src https://www.youtube-nocookie.com https://player.twitch.tv https://clips.twitch.tv https://player.kick.com; media-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'`);
   res.headers.set('Cache-Control', 'private, no-cache');
   res.headers.set('Referrer-Policy', 'no-referrer');
   return res;
