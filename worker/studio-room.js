@@ -43,7 +43,6 @@ function cleanEvent(e) {
     return null;
   }
   if (e?.k === 'arc' && [0, 1, 2].includes(e.g) && Number.isInteger(e.s) && e.s > 0 && e.s < 1e7) return { k: 'arc', g: e.g, s: e.s, old: e.old === true };
-  if (e?.k === 'lava') return { k: 'lava' }; // someone set off the volcano
   if (e?.k === 'out') return { k: 'out' };
   if (e?.k === 'won' && num(e.s, 3600) && e.s > 0) return { k: 'won', s: e.s };
   if (e?.k === 'red') { // red light, green light: a round starts, is under way, or is called off

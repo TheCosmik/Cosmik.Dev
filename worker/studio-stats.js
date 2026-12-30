@@ -48,5 +48,6 @@ export async function siteStats(env, role) {
     busy ||= gather(env).finally(() => { busy = null; });
     kept = await busy;
   }
-  return role === 'owner' ? kept : { ...kept, traffic: null };
+  // `lost` tells the owner that their private totals should be here but are not
+  return role === 'owner' ? { ...kept, lost: !kept.traffic } : { ...kept, traffic: null };
 }
