@@ -71,6 +71,12 @@ function cleanEvent(e) {
     if (e.a === 'at' && nums(e.p, 5, 500)) return { k: 'car', a: 'at', n: e.n, p: e.p, ...d };
     return e.a === 'honk' ? { k: 'car', a: 'honk', n: e.n } : null;
   }
+  if (e?.k === 'heli') { // the helicopter: which seat, then x, y, z and heading, and how fast it moves along each
+    if ((e.a === 'on' || e.a === 'off') && whole(e.s, 4) && nums(e.p, 4, 500)) return { k: 'heli', a: e.a, s: e.s, p: e.p };
+    if (e.a === 'at' && nums(e.p, 7, 500)) return { k: 'heli', a: 'at', p: e.p };
+    return e.a === 'home' ? { k: 'heli', a: 'home' } : null;
+  }
+  if (e?.k === 'roof' && typeof e.on === 'boolean') return { k: 'roof', on: e.on }; // the music up there
   if (e?.k === 'ski') { // the jet ski: x, z and heading, then speed and steering
     if ((e.a === 'on' || e.a === 'off') && nums(e.p, 3, 500)) return { k: 'ski', a: e.a, p: e.p };
     if (e.a === 'at' && nums(e.p, 5, 500)) return { k: 'ski', a: 'at', p: e.p };
@@ -96,7 +102,7 @@ function cleanEvent(e) {
   if (e?.k === 'mend') return { k: 'mend' };
   if (e?.k === 'rubble' && ids(e.b, 200)) return { k: 'rubble', b: e.b };
   if (e?.k === 'shot' && nums(e.b, 3, 100)) return { k: 'shot', b: e.b };
-  if (e?.k === 'lift' && [0, 1].includes(e.c) && [0, 1, 2, 3, 4, 5, 6].includes(e.a) && [0, 1, 2, 3, 4, 5, 6].includes(e.b)) return { k: 'lift', c: e.c, a: e.a, b: e.b };
+  if (e?.k === 'lift' && [0, 1].includes(e.c) && whole(e.a, 8) && whole(e.b, 8)) return { k: 'lift', c: e.c, a: e.a, b: e.b };
   if (e?.k === 'feed' && nums(e.f, 3, 20) && num(e.x, 6)) return { k: 'feed', f: e.f, x: e.x };
   if (e?.k === 'punch' && typeof e.w === 'string' && /^[\w-]{1,40}\/\d{1,2}$/.test(e.w) && nums(e.d, 2, 1.01) && num(e.f, 1.4)) return { k: 'punch', w: e.w, d: e.d, f: e.f };
   return null;
