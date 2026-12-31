@@ -3,6 +3,7 @@
 import { timingSafeStringEqual } from '../lib/verify-session.js';
 import { Tables } from '../lib/studio-tables.js';
 import { Film } from '../lib/studio-film.js';
+import { Ink, cleanInk } from '../lib/studio-ink.js';
 
 const MAX_HOURS = 12;
 const EMPTY_MINUTES = 10; // how long the link lasts once the owner has left
@@ -40,6 +41,7 @@ const things = (l, long, moved) => Array.isArray(l) && l.length > 0 && l.length 
 function cleanEvent(e) {
   if (e?.k === 'swing') return { k: 'swing' };
   if (e?.k === 'hold' && Number.isInteger(e.n) && e.n >= -1 && e.n < 8) return { k: 'hold', n: e.n };
+  if (e?.k === 'pen' && [-1, 0, 1, 2, 3].includes(e.n)) return { k: 'pen', n: e.n }; // a marker or the eraser from the whiteboard
   if (e?.k === 'smash' && ids(e.i, 60) && num(e.d, 5) && e.d > 0 && nums(e.v, 2, 1.01)) return { k: 'smash', i: e.i, d: e.d, v: e.v };
   if (e?.k === 'pong') { // ping-pong in the lounge
     if (e.a === 'sit' && [-1, 0, 1].includes(e.s)) return { k: 'pong', a: 'sit', s: e.s };
@@ -128,7 +130,8 @@ export class StudioRoom {
     this.state = state;
     this.rate = new Map(); // by visitor id
     this.film = new Film();
-    state.blockConcurrencyWhile(async () => { this.film.s = (await state.storage.get('film')) || null; });
+    this.ink = new Ink();
+    state.blockConcurrencyWhile(async () => { this.film.s = (await state.storage.get('film')) || null; this.ink = new Ink(JSON.parse((await state.storage.get('ink')) || '[]')); });
     // Shared casino tables live in memory. A slow heartbeat keeps this object awake while anyone is at one.
     this.tables = new Tables({ tell: (m) => { this.others(null, m); this.beat(); }, later: (fn, ms) => { const t = setTimeout(fn, ms); return () => clearTimeout(t); } });
   }
@@ -181,8 +184,17 @@ export class StudioRoom {
     await this.state.storage.delete('invite');
     await this.state.storage.delete('film');
     this.film.s = null;
+    clearTimeout(this.inkLater); this.inkLater = null;
+    await this.state.storage.delete('ink');
+    this.ink.wipe();
     await this.state.storage.deleteAlarm();
     for (const ws of this.state.getWebSockets()) ws.close(ENDED, 'ended');
+  }
+
+  // The whiteboard is written down two seconds after the last stroke. The timer also keeps this object awake until then.
+  keepInk() {
+    clearTimeout(this.inkLater);
+    this.inkLater = setTimeout(() => { this.inkLater = null; this.state.storage.put('ink', JSON.stringify(this.ink.list)); }, 2000);
   }
 
   others(except, message) {
@@ -237,6 +249,7 @@ export class StudioRoom {
       ws.send(JSON.stringify({ t: 'you', id: me.id, players }));
       for (const s of this.tables.all()) ws.send(JSON.stringify({ t: 'tab', s }));
       ws.send(JSON.stringify({ t: 'film', s: this.film.view(), hi: true }));
+      ws.send(JSON.stringify({ t: 'ink', all: this.ink.list }));
       this.others(ws, { t: 'join', p: view(me) });
       if (me.role === 'owner') await this.plan();
       return;
@@ -249,6 +262,12 @@ export class StudioRoom {
     } else if (m.t === 'ev') {
       const e = cleanEvent(m.e);
       if (e && (!['meet', 'aide'].includes(e.k) || me.role === 'owner') && !(e.k === 'prop' && e.all && me.role !== 'owner')) this.others(ws, { t: 'ev', id: me.id, e });
+    } else if (m.t === 'ink') {
+      const l = m.wipe === true ? null : cleanInk(m.l);
+      if (m.wipe !== true && !l) return;
+      if (l) this.ink.add(l); else this.ink.wipe();
+      this.others(ws, l ? { t: 'ink', id: me.id, l } : { t: 'ink', id: me.id, wipe: true });
+      this.keepInk();
     } else if (m.t === 'film') {
       if (!this.film.handle(m, me.name)) return;
       this.others(null, { t: 'film', s: this.film.view() });
