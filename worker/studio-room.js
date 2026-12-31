@@ -72,10 +72,12 @@ function cleanEvent(e) {
     return null;
   }
   if (e?.k === 'cave') return [1, 2, 3].includes(e.p) ? { k: 'cave', p: e.p } : { k: 'cave' }; // someone opened the rocks, or the wall in the armory (1), or shut (2) or opened (3) the rocks from a car
-  if (e?.k === 'car' && whole(e.n, 18)) { // the cars: which one, which seat, then x, z and heading, speed and steering; d: it is under the ground
+  if (e?.k === 'car' && whole(e.n, 28)) { // the cars: which one, which seat, then x, z and heading, speed and steering; d: it is under the ground
     const d = e.d === 1 ? { d: 1 } : {};
     if ((e.a === 'on' || e.a === 'off') && whole(e.s, e.n < 10 ? 2 : 4) && nums(e.p, 3, 1800)) return { k: 'car', a: e.a, n: e.n, s: e.s, p: e.p, ...d };
     if (e.a === 'at' && nums(e.p, 5, 1800)) return { k: 'car', a: 'at', n: e.n, p: e.p, ...d };
+    if (e.a === 'new' && e.n > 17 && whole(e.t, 18) && nums(e.p, 3, 1800)) return { k: 'car', a: 'new', n: e.n, t: e.t, p: e.p, ...d }; // from the spawn menu; t: what kind
+    if (e.a === 'del' && e.n > 17) return { k: 'car', a: 'del', n: e.n };
     return e.a === 'honk' ? { k: 'car', a: 'honk', n: e.n } : null;
   }
   if (e?.k === 'heli') { // the helicopter: which seat, then x, y, z and heading, and how fast it moves along each
