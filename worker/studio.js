@@ -146,7 +146,7 @@ export async function handleStudioApi(request, env) {
       // Newest change per frame wins, so an old tab can't undo another device's pictures.
       const all = (await env.COSMIK_KV.get(KEY, 'json')) || {};
       for (const [id, f] of Object.entries(frames)) {
-        if (/^room\d-\d{1,2}$/.test(id) && f && (f.at || 0) >= (all[id]?.at || 0)) all[id] = f;
+        if (/^room\d{1,2}-\d{1,2}$/.test(id) && f && (f.at || 0) >= (all[id]?.at || 0)) all[id] = f;
       }
       await env.COSMIK_KV.put(KEY, JSON.stringify(all));
       return json({ ok: true });

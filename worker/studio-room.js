@@ -115,7 +115,7 @@ function cleanEvent(e) {
   if (e?.k === 'mend') return { k: 'mend' };
   if (e?.k === 'rubble' && ids(e.b, 200)) return { k: 'rubble', b: e.b };
   if (e?.k === 'shot' && nums(e.b, 3, 100)) return { k: 'shot', b: e.b };
-  if (e?.k === 'lift' && [0, 1].includes(e.c) && whole(e.a, 8) && whole(e.b, 8)) return { k: 'lift', c: e.c, a: e.a, b: e.b };
+  if (e?.k === 'lift' && [0, 1].includes(e.c) && whole(e.a, 10) && whole(e.b, 10)) return { k: 'lift', c: e.c, a: e.a, b: e.b };
   if (e?.k === 'feed' && nums(e.f, 3, 20) && num(e.x, 6)) return { k: 'feed', f: e.f, x: e.x };
   if (e?.k === 'punch' && typeof e.w === 'string' && /^[\w-]{1,40}\/\d{1,2}$/.test(e.w) && nums(e.d, 2, 1.01) && num(e.f, 1.4)) return { k: 'punch', w: e.w, d: e.d, f: e.f };
   return null;
@@ -241,7 +241,7 @@ export class StudioRoom {
     }
     if (!me.name) return;
     if (m.t === 'p' && (nums(m.p, 4, 1e4) || nums(m.p, 5, 1e4))) {
-      const p = [[m.p[0], 245], [m.p[1], 220], [m.p[2], 1800]].map(([v, far]) => Math.max(-far, Math.min(far, v))).concat(m.p[3], [1, 2, 3, 4, 5, 6].includes(m.p[4]) ? m.p[4] : 0); // the last number is the floor
+      const p = [[m.p[0], 245], [m.p[1], 220], [m.p[2], 1800]].map(([v, far]) => Math.max(-far, Math.min(far, v))).concat(m.p[3], [1, 2, 3, 4, 5, 6, 7].includes(m.p[4]) ? m.p[4] : 0); // the last number is the floor
       ws.serializeAttachment({ ...me, p });
       this.others(ws, { t: 'p', id: me.id, p });
     } else if (m.t === 'ev') {
