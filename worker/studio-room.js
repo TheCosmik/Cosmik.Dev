@@ -41,7 +41,7 @@ const things = (l, long, moved) => Array.isArray(l) && l.length > 0 && l.length 
 const okId = (v) => v === 'me' || isId(v);
 function cleanTv(e) {
   const at = { k: 'tv', a: e.a };
-  if (e.a === 'st') return ['home', 'side', 'pick', 'track', 'load', 'race'].includes(e.m) && whole(e.t, 3) && whole(e.d, 3) && (e.h === null || okId(e.h)) && Array.isArray(e.s) && e.s.length === 4 && e.s.every((s) => s === 0 || (Array.isArray(s) && s.length === 4 && okId(s[0]) && whole(s[1], 12) && whole(s[2], 12) && whole(s[3], 2))) ? { ...at, m: e.m, t: e.t, d: e.d, h: e.h, s: e.s } : null;
+  if (e.a === 'st') return ['home', 'side', 'pick', 'track', 'load', 'race', 'cuckoo'].includes(e.m) && whole(e.t, 3) && whole(e.d, 3) && (e.h === null || okId(e.h)) && Array.isArray(e.s) && e.s.length === 4 && e.s.every((s) => s === 0 || (Array.isArray(s) && s.length === 4 && okId(s[0]) && whole(s[1], 12) && whole(s[2], 12) && whole(s[3], 2))) ? { ...at, m: e.m, t: e.t, d: e.d, h: e.h, s: e.s } : null;
   if (e.a === 'host') return okId(e.h) ? { ...at, h: e.h } : null;
   if (e.a === 'me') return e.n === -1 ? { ...at, n: -1 } : whole(e.n, 4) && whole(e.c, 12) && whole(e.w, 12) && typeof e.r === 'boolean' ? { ...at, n: e.n, c: e.c, w: e.w, r: e.r } : null;
   if (e.a === 'go') return whole(e.t, 3) && whole(e.d, 3) && whole(e.s, 1e6) && Array.isArray(e.l) && e.l.length === 8 && e.l.every((o) => Array.isArray(o) && o.length === 3 && (o[0] === 0 || okId(o[0])) && whole(o[1], 12) && whole(o[2], 12)) && (e.e === undefined || num(e.e, 3600)) ? { ...at, t: e.t, d: e.d, s: e.s, l: e.l, ...(e.e === undefined ? {} : { e: e.e }) } : null;
@@ -50,6 +50,29 @@ function cleanTv(e) {
   if (e.a === 'hit') return typeof e.i === 'string' && /^\d\.\d{1,5}$/.test(e.i) ? { ...at, i: e.i } : null;
   if (e.a === 'horn' || e.a === 'box') return whole(e.n, e.a === 'box' ? 40 : 8) ? { ...at, n: e.n } : null;
   return e.a === 'fin' && whole(e.n, 8) && num(e.t, 3600) && e.t > 0 ? { ...at, n: e.n, t: e.t } : null;
+}
+
+// Cuckoo! on the same TV: who plays, asking the host, what the host decided, where everybody is, and all of it for a latecomer.
+const birds = (l, min) => Array.isArray(l) && l.length >= min && l.length <= 10 && l.every((o) => Array.isArray(o) && o.length === 2 && (o[0] === 0 || okId(o[0])) && whole(o[1], 10)), odd = (v, n) => v === -1 || whole(v, n);
+function cleanDeed(e, words) {
+  if (!e || !words.includes(e.w) || !whole(e.n, 10)) return null; const o = { w: e.w, n: e.n };
+  for (const [k, n] of [['m', 10], ['i', 14], ['r', 9], ['y', 4]]) if (e[k] !== undefined) { if (!odd(e[k], n)) return null; o[k] = e[k]; }
+  if (e.s !== undefined) { if (!['found', 'was', 'saw', 'with', 'sus', 'ok', 'caught', 'tube', 'none', 'not', 'bell'].includes(e.s)) return null; o.s = e.s; }
+  for (const k of ['x', 'z']) if (e[k] !== undefined) { if (!num(e[k], 100)) return null; o[k] = e[k]; }
+  return o;
+}
+function cleanPack(h) {
+  const ok = h && ['who', 'play', 'meet', 'out', 'over'].includes(h.h) && num(h.t, 9999) && Array.isArray(h.p) && h.p.length <= 10 && h.p.every((p) => Array.isArray(p) && p.length === 6 && (p[0] === 0 || okId(p[0])) && whole(p[1], 10) && whole(p[2], 2) && num(p[3], 100) && num(p[4], 100) && typeof p[5] === 'string' && /^[0-2]{0,13}$/.test(p[5])) && Array.isArray(h.b) && h.b.length <= 10 && h.b.every((b) => nums(b, 3, 100) && whole(b[0], 10)) && Array.isArray(h.v) && h.v.length <= 10 && h.v.every((v) => Array.isArray(v) && v.length === 2 && whole(v[0], 10) && odd(v[1], 10)) && Array.isArray(h.m) && h.m.length === 2 && h.m.every((v) => odd(v, 10)) && odd(h.u, 10);
+  return ok ? { h: h.h, t: h.t, p: h.p, b: h.b, v: h.v, m: h.m, u: h.u } : null;
+}
+function cleanCuckoo(e) {
+  const at = { k: 'cu', a: e.a }, set = () => whole(e.s, 1e6) && birds(e.l, 1) && [1, 2].includes(e.c) && [3, 5, 7].includes(e.q);
+  if (e.a === 'who') return birds(e.l, 0) && [6, 8, 10].includes(e.n) && [1, 2].includes(e.c) && [3, 5, 7].includes(e.q) ? { ...at, l: e.l, n: e.n, c: e.c, q: e.q } : null;
+  if (e.a === 'me') return odd(e.b, 10) ? { ...at, b: e.b } : null; if (e.a === 'ask') return at;
+  if (e.a === 'go') return set() ? { ...at, s: e.s, l: e.l, c: e.c, q: e.q } : null;
+  if (e.a === 'snap') { const h = cleanPack(e.h); return h && set() ? { ...at, s: e.s, l: e.l, c: e.c, q: e.q, h } : null; }
+  if (e.a === 'do' || e.a === 'ev') { const d = cleanDeed(e.e, e.a === 'do' ? ['hit', 'found', 'bell', 'vote', 'say', 'job', 'sab', 'shut', 'mend', 'tube'] : ['hit', 'meet', 'vote', 'say', 'job', 'sab', 'shut', 'mend', 'tube', 'out', 'play', 'over', 'burst']); return d ? { ...at, e: d } : null; }
+  return e.a === 'p' && Array.isArray(e.l) && e.l.length > 0 && e.l.length <= 10 && e.l.every((p) => nums(p, 5, 100) && whole(p[0], 10)) ? { ...at, l: e.l } : null;
 }
 
 // Only these shapes are passed on, rebuilt field by field.
@@ -123,6 +146,7 @@ function cleanEvent(e) {
   if (e?.k === 'aide' && typeof e.on === 'boolean') return { k: 'aide', on: e.on }; // the assistant walks in or out
   if (e?.k === 'seat') return e.p === null ? { k: 'seat', p: null } : nums(e.p, 4, 4000) ? { k: 'seat', p: e.p } : null; // any other seat: where it is
   if (e?.k === 'tv') return cleanTv(e); // the game console
+  if (e?.k === 'cu') return cleanCuckoo(e);
   if (e?.k === 'switch' && Number.isInteger(e.n) && e.n >= 0 && e.n < 50 && typeof e.on === 'boolean') return { k: 'switch', n: e.n, on: e.on }; // a lamp, or the chest
   if (e?.k === 'chair' && typeof e.on === 'boolean') return { k: 'chair', on: e.on }; // the big chair in My Office
   if (e?.k === 'sit' && Number.isInteger(e.s) && e.s >= -1 && e.s < 300) return { k: 'sit', s: e.s }; // a seat in the theater
