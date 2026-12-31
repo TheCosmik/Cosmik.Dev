@@ -61,6 +61,7 @@ function cleanEvent(e) {
     if (e.a === 'take' || e.a === 'home') return { k: 'gnome', a: e.a };
     if (e.a === 'throw' && nums(e.p, 3, 100) && nums(e.v, 3, 15)) return { k: 'gnome', a: 'throw', p: e.p, v: e.v };
     if (e.a === 'lie' && nums(e.p, 3, 100)) return { k: 'gnome', a: 'lie', p: e.p };
+    if (e.a === 'mad') return Array.isArray(e.f) && e.f.length > 0 && e.f.length < 3 && e.f.every((i) => Number.isInteger(i) && i >= 0 && i < 200) ? { k: 'gnome', a: 'mad', f: [...e.f] } : null; // the red button
     return e.a === 'in' && num(e.x, 10) ? { k: 'gnome', a: 'in', x: e.x } : null;
   }
   if (e?.k === 'fish') { // fishing off the pier and in the pond
