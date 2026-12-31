@@ -57,6 +57,12 @@ function cleanEvent(e) {
     if ((e.a === 'go' || e.a === 'on') && Number.isInteger(e.s) && e.s >= 0 && e.s < 1e6) return e.a === 'go' ? { k: 'red', a: 'go', s: e.s } : Number.isInteger(e.t) && e.t >= 0 && e.t < 4e5 ? { k: 'red', a: 'on', s: e.s, t: e.t } : null;
     return null;
   }
+  if (e?.k === 'gnome') { // the scuba gnome from the fish tank
+    if (e.a === 'take' || e.a === 'home') return { k: 'gnome', a: e.a };
+    if (e.a === 'throw' && nums(e.p, 3, 100) && nums(e.v, 3, 15)) return { k: 'gnome', a: 'throw', p: e.p, v: e.v };
+    if (e.a === 'lie' && nums(e.p, 3, 100)) return { k: 'gnome', a: 'lie', p: e.p };
+    return e.a === 'in' && num(e.x, 10) ? { k: 'gnome', a: 'in', x: e.x } : null;
+  }
   if (e?.k === 'fish') { // fishing off the pier and in the pond
     if (e.a === 'rod' && [0, 1].includes(e.n)) return { k: 'fish', a: 'rod', n: e.n };
     if (e.a === 'cast' && nums(e.p, 2, 500)) return { k: 'fish', a: 'cast', p: e.p };
