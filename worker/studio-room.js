@@ -37,6 +37,21 @@ const things = (l, long, moved) => Array.isArray(l) && l.length > 0 && l.length 
   && (moved ? isId(t[0]) && whole(t[1], 1e5) && whole(t[2], 1e6 + 1) && whole(t[3], 4) : whole(t[0], 1e5) && whole(t[1], 36) && whole(t[2], 8) && whole(t[3], 4) && whole(t[4], 1e6 + 1))
   && nums(t.slice(-7, -4), 3, 4000) && nums(t.slice(-4), 4, 1.01));
 
+// The game console in the game studio, see tv.js in the game. Who sits where, how a race starts, and where the karts are.
+const okId = (v) => v === 'me' || isId(v);
+function cleanTv(e) {
+  const at = { k: 'tv', a: e.a };
+  if (e.a === 'st') return ['home', 'side', 'pick', 'track', 'load', 'race'].includes(e.m) && whole(e.t, 3) && whole(e.d, 3) && (e.h === null || okId(e.h)) && Array.isArray(e.s) && e.s.length === 4 && e.s.every((s) => s === 0 || (Array.isArray(s) && s.length === 4 && okId(s[0]) && whole(s[1], 12) && whole(s[2], 12) && whole(s[3], 2))) ? { ...at, m: e.m, t: e.t, d: e.d, h: e.h, s: e.s } : null;
+  if (e.a === 'host') return okId(e.h) ? { ...at, h: e.h } : null;
+  if (e.a === 'me') return e.n === -1 ? { ...at, n: -1 } : whole(e.n, 4) && whole(e.c, 12) && whole(e.w, 12) && typeof e.r === 'boolean' ? { ...at, n: e.n, c: e.c, w: e.w, r: e.r } : null;
+  if (e.a === 'go') return whole(e.t, 3) && whole(e.d, 3) && whole(e.s, 1e6) && Array.isArray(e.l) && e.l.length === 8 && e.l.every((o) => Array.isArray(o) && o.length === 3 && (o[0] === 0 || okId(o[0])) && whole(o[1], 12) && whole(o[2], 12)) && (e.e === undefined || num(e.e, 3600)) ? { ...at, t: e.t, d: e.d, s: e.s, l: e.l, ...(e.e === undefined ? {} : { e: e.e }) } : null;
+  if (e.a === 'p') return Array.isArray(e.l) && e.l.length > 0 && e.l.length <= 8 && e.l.every((p) => nums(p, 14, 5000) && whole(p[0], 8)) ? { ...at, l: e.l } : null;
+  if (e.a === 'th') { const o = e.o; return o && ['paint', 'jelly', 'duck'].includes(o.k) && whole(o.by, 8) && typeof o.id === 'string' && /^\d\.\d{1,5}$/.test(o.id) && nums([o.x, o.z, o.vx, o.vz], 4, 5000) && whole(o.i, 5000) && (o.to === undefined || (Number.isInteger(o.to) && o.to >= -1 && o.to < 8)) ? { ...at, o: { k: o.k, by: o.by, id: o.id, x: o.x, z: o.z, vx: o.vx, vz: o.vz, i: o.i, ...(o.to === undefined ? {} : { to: o.to }) } } : null; }
+  if (e.a === 'hit') return typeof e.i === 'string' && /^\d\.\d{1,5}$/.test(e.i) ? { ...at, i: e.i } : null;
+  if (e.a === 'horn' || e.a === 'box') return whole(e.n, e.a === 'box' ? 40 : 8) ? { ...at, n: e.n } : null;
+  return e.a === 'fin' && whole(e.n, 8) && num(e.t, 3600) && e.t > 0 ? { ...at, n: e.n, t: e.t } : null;
+}
+
 // Only these shapes are passed on, rebuilt field by field.
 function cleanEvent(e) {
   if (e?.k === 'swing') return { k: 'swing' };
@@ -107,6 +122,7 @@ function cleanEvent(e) {
   if (e?.k === 'meet' && typeof e.on === 'boolean') return { k: 'meet', on: e.on };
   if (e?.k === 'aide' && typeof e.on === 'boolean') return { k: 'aide', on: e.on }; // the assistant walks in or out
   if (e?.k === 'seat') return e.p === null ? { k: 'seat', p: null } : nums(e.p, 4, 4000) ? { k: 'seat', p: e.p } : null; // any other seat: where it is
+  if (e?.k === 'tv') return cleanTv(e); // the game console
   if (e?.k === 'switch' && Number.isInteger(e.n) && e.n >= 0 && e.n < 50 && typeof e.on === 'boolean') return { k: 'switch', n: e.n, on: e.on }; // a lamp, or the chest
   if (e?.k === 'chair' && typeof e.on === 'boolean') return { k: 'chair', on: e.on }; // the big chair in My Office
   if (e?.k === 'sit' && Number.isInteger(e.s) && e.s >= -1 && e.s < 300) return { k: 'sit', s: e.s }; // a seat in the theater
