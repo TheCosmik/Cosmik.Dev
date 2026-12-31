@@ -65,9 +65,9 @@ function cleanEvent(e) {
     return null;
   }
   if (e?.k === 'cave') return [1, 2, 3].includes(e.p) ? { k: 'cave', p: e.p } : { k: 'cave' }; // someone opened the rocks, or the wall in the armory (1), or shut (2) or opened (3) the rocks from a car
-  if (e?.k === 'car' && whole(e.n, 10)) { // the cars: which one, which seat, then x, z and heading, speed and steering; d: it is under the ground
+  if (e?.k === 'car' && whole(e.n, 18)) { // the cars: which one, which seat, then x, z and heading, speed and steering; d: it is under the ground
     const d = e.d === 1 ? { d: 1 } : {};
-    if ((e.a === 'on' || e.a === 'off') && [0, 1].includes(e.s) && nums(e.p, 3, 1800)) return { k: 'car', a: e.a, n: e.n, s: e.s, p: e.p, ...d };
+    if ((e.a === 'on' || e.a === 'off') && whole(e.s, e.n < 10 ? 2 : 4) && nums(e.p, 3, 1800)) return { k: 'car', a: e.a, n: e.n, s: e.s, p: e.p, ...d };
     if (e.a === 'at' && nums(e.p, 5, 1800)) return { k: 'car', a: 'at', n: e.n, p: e.p, ...d };
     return e.a === 'honk' ? { k: 'car', a: 'honk', n: e.n } : null;
   }
@@ -78,7 +78,7 @@ function cleanEvent(e) {
   }
   if (e?.k === 'race') { // the race: the lights go out for everyone on the grid, or someone crossed the line after so many seconds in car n
     if (e.a === 'go') return { k: 'race', a: 'go' };
-    return e.a === 'done' && num(e.t, 3600) && e.t > 20 && whole(e.n, 10) ? { k: 'race', a: 'done', t: e.t, n: e.n } : null;
+    return e.a === 'done' && num(e.t, 3600) && e.t > 20 && whole(e.n, 18) ? { k: 'race', a: 'done', t: e.t, n: e.n } : null;
   }
   if (e?.k === 'roof' && typeof e.on === 'boolean') return { k: 'roof', on: e.on }; // the music up there
   if (e?.k === 'ski') { // the jet ski: x, z and heading, then speed and steering
