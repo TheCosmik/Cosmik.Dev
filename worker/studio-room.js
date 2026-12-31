@@ -82,10 +82,16 @@ function cleanEvent(e) {
     if (e.a === 'del' && e.n > 17) return { k: 'car', a: 'del', n: e.n };
     return e.a === 'honk' ? { k: 'car', a: 'honk', n: e.n } : null;
   }
-  if (e?.k === 'heli') { // the helicopter: which seat, then x, y, z and heading, and how fast it moves along each
-    if ((e.a === 'on' || e.a === 'off') && whole(e.s, 4) && nums(e.p, 4, 1800)) return { k: 'heli', a: e.a, s: e.s, p: e.p };
-    if (e.a === 'at' && nums(e.p, 7, 1800)) return { k: 'heli', a: 'at', p: e.p };
-    return e.a === 'home' ? { k: 'heli', a: 'home' } : null;
+  if (e?.k === 'heli') { // the helicopter: which seat, then x, y, z and heading, and how fast it moves along each; n: one from the spawn menu
+    if (e.n !== undefined) {
+      if (!whole(e.n, 5) || !e.n) return null;
+      if (e.a === 'del') return { k: 'heli', n: e.n, a: 'del' };
+      if (e.a === 'new') return nums(e.p, 4, 1800) && nums(e.h, 4, 1800) ? { k: 'heli', n: e.n, a: 'new', p: e.p, h: e.h } : null; // where it is, and where it was put
+    }
+    const which = e.n ? { n: e.n } : {};
+    if ((e.a === 'on' || e.a === 'off') && whole(e.s, 4) && nums(e.p, 4, 1800)) return { k: 'heli', ...which, a: e.a, s: e.s, p: e.p };
+    if (e.a === 'at' && nums(e.p, 7, 1800)) return { k: 'heli', ...which, a: 'at', p: e.p };
+    return e.a === 'home' ? { k: 'heli', ...which, a: 'home' } : null;
   }
   if (e?.k === 'race') { // the race: the lights go out for everyone on the grid, or someone crossed the line after so many seconds in car n
     if (e.a === 'go') return { k: 'race', a: 'go' };
