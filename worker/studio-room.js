@@ -65,16 +65,20 @@ function cleanEvent(e) {
     return null;
   }
   if (e?.k === 'cave') return [1, 2, 3].includes(e.p) ? { k: 'cave', p: e.p } : { k: 'cave' }; // someone opened the rocks, or the wall in the armory (1), or shut (2) or opened (3) the rocks from a car
-  if (e?.k === 'car' && [0, 1, 2, 3].includes(e.n)) { // the cars: which one, which seat, then x, z and heading, speed and steering; d: it is under the ground
+  if (e?.k === 'car' && whole(e.n, 10)) { // the cars: which one, which seat, then x, z and heading, speed and steering; d: it is under the ground
     const d = e.d === 1 ? { d: 1 } : {};
-    if ((e.a === 'on' || e.a === 'off') && [0, 1].includes(e.s) && nums(e.p, 3, 500)) return { k: 'car', a: e.a, n: e.n, s: e.s, p: e.p, ...d };
-    if (e.a === 'at' && nums(e.p, 5, 500)) return { k: 'car', a: 'at', n: e.n, p: e.p, ...d };
+    if ((e.a === 'on' || e.a === 'off') && [0, 1].includes(e.s) && nums(e.p, 3, 1800)) return { k: 'car', a: e.a, n: e.n, s: e.s, p: e.p, ...d };
+    if (e.a === 'at' && nums(e.p, 5, 1800)) return { k: 'car', a: 'at', n: e.n, p: e.p, ...d };
     return e.a === 'honk' ? { k: 'car', a: 'honk', n: e.n } : null;
   }
   if (e?.k === 'heli') { // the helicopter: which seat, then x, y, z and heading, and how fast it moves along each
-    if ((e.a === 'on' || e.a === 'off') && whole(e.s, 4) && nums(e.p, 4, 500)) return { k: 'heli', a: e.a, s: e.s, p: e.p };
-    if (e.a === 'at' && nums(e.p, 7, 500)) return { k: 'heli', a: 'at', p: e.p };
+    if ((e.a === 'on' || e.a === 'off') && whole(e.s, 4) && nums(e.p, 4, 1800)) return { k: 'heli', a: e.a, s: e.s, p: e.p };
+    if (e.a === 'at' && nums(e.p, 7, 1800)) return { k: 'heli', a: 'at', p: e.p };
     return e.a === 'home' ? { k: 'heli', a: 'home' } : null;
+  }
+  if (e?.k === 'race') { // the race: the lights go out for everyone on the grid, or someone crossed the line after so many seconds in car n
+    if (e.a === 'go') return { k: 'race', a: 'go' };
+    return e.a === 'done' && num(e.t, 3600) && e.t > 20 && whole(e.n, 10) ? { k: 'race', a: 'done', t: e.t, n: e.n } : null;
   }
   if (e?.k === 'roof' && typeof e.on === 'boolean') return { k: 'roof', on: e.on }; // the music up there
   if (e?.k === 'ski') { // the jet ski: x, z and heading, then speed and steering
@@ -228,7 +232,7 @@ export class StudioRoom {
     }
     if (!me.name) return;
     if (m.t === 'p' && (nums(m.p, 4, 1e4) || nums(m.p, 5, 1e4))) {
-      const p = [[m.p[0], 245], [m.p[1], 120], [m.p[2], 500]].map(([v, far]) => Math.max(-far, Math.min(far, v))).concat(m.p[3], [1, 2, 3, 4, 5, 6].includes(m.p[4]) ? m.p[4] : 0); // the last number is the floor
+      const p = [[m.p[0], 245], [m.p[1], 220], [m.p[2], 1800]].map(([v, far]) => Math.max(-far, Math.min(far, v))).concat(m.p[3], [1, 2, 3, 4, 5, 6].includes(m.p[4]) ? m.p[4] : 0); // the last number is the floor
       ws.serializeAttachment({ ...me, p });
       this.others(ws, { t: 'p', id: me.id, p });
     } else if (m.t === 'ev') {
