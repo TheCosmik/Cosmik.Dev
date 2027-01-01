@@ -11,7 +11,8 @@ routes = [
 [assets]
 directory = "public"
 binding = "ASSETS"
-run_worker_first = true
+# Everything passes the Worker, which keeps the locked pages locked, except the files of the public game hub.
+run_worker_first = ["/*", "!/play/assets/*"]
 not_found_handling = "404-page"
 
 [[kv_namespaces]]
@@ -62,6 +63,10 @@ class_name = "StudioRoom"
 name = "STUDIO_RELAY"
 class_name = "StudioRelay"
 
+[[durable_objects.bindings]]
+name = "PLAY_ROOM"
+class_name = "PlayRoom"
+
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["TwitchChatSocket"]
@@ -101,6 +106,10 @@ new_sqlite_classes = ["StudioRoom"]
 [[migrations]]
 tag = "v10"
 new_sqlite_classes = ["StudioRelay"]
+
+[[migrations]]
+tag = "v11"
+new_sqlite_classes = ["PlayRoom"]
 
 [triggers]
 crons = ["*/5 * * * *", "* * * * *"]

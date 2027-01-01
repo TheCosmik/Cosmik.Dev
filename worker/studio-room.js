@@ -351,3 +351,6 @@ export class StudioRoom {
   }
   async webSocketError(ws) { await this.webSocketClose(ws); }
 }
+
+// The public game hub checks its messages the same way.
+export { cleanChat, cleanEvent, cleanWear, nums };

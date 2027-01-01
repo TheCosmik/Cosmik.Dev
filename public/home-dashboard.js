@@ -200,7 +200,7 @@ async function renderClicks() {
     return;
   }
 
-  const LINK_LABELS = { kick: 'Kick', twitch: 'Twitch', x: 'X', discord: 'Discord' };
+  const LINK_LABELS = { kick: 'Kick', twitch: 'Twitch', x: 'X', discord: 'Discord', 'play games!': 'Play Games!' };
   const total = Object.keys(LINK_LABELS).reduce((sum, key) => sum + (stats[key] || 0), 0);
 
   el.innerHTML = Object.entries(LINK_LABELS)

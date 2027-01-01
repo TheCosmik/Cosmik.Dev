@@ -5,8 +5,10 @@ LINKS.forEach((link) => {
   const a = document.createElement('a');
   a.className = 'link-btn';
   a.href = link.url;
-  a.target = '_blank';
-  a.rel = 'noopener';
+  if (!link.here) {
+    a.target = '_blank';
+    a.rel = 'noopener';
+  }
   a.style.setProperty('--brand', link.color);
   a.innerHTML = `
     <span class="link-icon">${link.icon}</span>
@@ -16,6 +18,7 @@ LINKS.forEach((link) => {
     fetch('/api/click', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
+      keepalive: true, // the page may be on its way out
       body: JSON.stringify({ link: link.name.toLowerCase() })
     }).catch(() => {});
   });

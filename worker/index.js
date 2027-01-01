@@ -55,6 +55,7 @@ import {
   cleanupStalePendingUploads
 } from './storage.js';
 import { handleStudioApi, handleStudioPage } from './studio.js';
+import { handlePlayPage, handlePlayRoom } from './play.js';
 import { handleStreamCurrent, handleStreamHistory, handleStreamSession } from './stream.js';
 export { StreamStats } from './stream-stats.js';
 export { TwitchChatSocket } from './twitch-socket.js';
@@ -65,6 +66,7 @@ export { ClipsStore } from './clips-store.js';
 export { CalendarStore } from './calendar-store.js';
 export { StudioRoom } from './studio-room.js';
 export { StudioRelay } from './studio-relay.js';
+export { PlayRoom } from './play-room.js';
 export { StorageIndex } from './storage-index.js';
 
 const SESSION_DURATION_SECONDS = 60 * 60 * 24 * 7; // 7 days
@@ -73,7 +75,7 @@ const SESSION_DURATION_SECONDS = 60 * 60 * 24 * 7; // 7 days
 const GUEST_SESSION_SECONDS = 60 * 60 * 24 * 30; // 30 days
 const LOGIN_MAX_ATTEMPTS = 5;
 const LOGIN_WINDOW_SECONDS = 300; // 5 minutes
-const TRACKED_LINKS = ['kick', 'twitch', 'x', 'discord'];
+const TRACKED_LINKS = ['kick', 'twitch', 'x', 'discord', 'play games!'];
 const GATED_PAGES = new Set(['home', 'projects', 'chat', 'chat-popout', 'finance', 'storage', 'watching', 'clips', 'watchlist', 'calendar', 'studio']);
 
 // Cloudflare's asset serving resolves clean URLs (e.g. /chat) straight to
@@ -620,6 +622,14 @@ export default {
 
     if (url.pathname.startsWith('/api/studio/')) {
       return handleStudioApi(request, env);
+    }
+
+    // The public game hub. Its files under /play/assets do not come through here at all.
+    if (url.pathname === '/api/play/room') {
+      return handlePlayRoom(request, env);
+    }
+    if (url.pathname === '/play' || url.pathname.startsWith('/play/')) {
+      return handlePlayPage(request, env);
     }
 
     const pageName = gatedPageName(url.pathname);

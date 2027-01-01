@@ -10,7 +10,7 @@ const MAX_IMAGE_BYTES = 20 * 1024 * 1024;
 const json = (data, status = 200) =>
   new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
-async function isOwner(request, env) {
+export async function isOwner(request, env) {
   const token = getCookieValue(request.headers.get('cookie') || '', 'site_auth');
   return Boolean(env.SESSION_SECRET && (await verifySessionToken(token, env.SESSION_SECRET)));
 }
