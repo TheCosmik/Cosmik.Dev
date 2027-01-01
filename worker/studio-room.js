@@ -34,7 +34,7 @@ const cleanWear = (w) => (Array.isArray(w) && w.length === WEAR.length && w.ever
 // Both end with x, y, z and four numbers for how it is turned. The kinds are TYPES in the game's props-rules.js.
 const whole = (v, max) => Number.isInteger(v) && v >= 0 && v < max, isId = (v) => typeof v === 'string' && /^[0-9a-f]{8}$/.test(v);
 const things = (l, long, moved) => Array.isArray(l) && l.length > 0 && l.length <= 14 && l.every((t) => Array.isArray(t) && t.length === long
-  && (moved ? isId(t[0]) && whole(t[1], 1e5) && whole(t[2], 1e6 + 1) && whole(t[3], 4) : whole(t[0], 1e5) && whole(t[1], 36) && whole(t[2], 8) && whole(t[3], 4) && whole(t[4], 1e6 + 1))
+  && (moved ? isId(t[0]) && whole(t[1], 1e5) && whole(t[2], 1e6 + 1) && whole(t[3], 4) : whole(t[0], 1e5) && whole(t[1], 37) && whole(t[2], 8) && whole(t[3], 4) && whole(t[4], 1e6 + 1))
   && nums(t.slice(-7, -4), 3, 4000) && nums(t.slice(-4), 4, 1.01));
 
 // The game console in the game studio, see tv.js in the game. Who sits where, how a race starts, and where the karts are.
@@ -78,7 +78,7 @@ function cleanCuckoo(e) {
 // Only these shapes are passed on, rebuilt field by field.
 function cleanEvent(e) {
   if (e?.k === 'swing') return { k: 'swing' };
-  if (e?.k === 'hold' && Number.isInteger(e.n) && e.n >= -1 && e.n < 8) return { k: 'hold', n: e.n };
+  if (e?.k === 'hold' && Number.isInteger(e.n) && e.n >= -1 && e.n < 9) return { k: 'hold', n: e.n };
   if (e?.k === 'pen' && [-1, 0, 1, 2, 3].includes(e.n)) return { k: 'pen', n: e.n }; // a marker or the eraser from the whiteboard
   if (e?.k === 'smash' && ids(e.i, 60) && num(e.d, 5) && e.d > 0 && nums(e.v, 2, 1.01)) return { k: 'smash', i: e.i, d: e.d, v: e.v };
   if (e?.k === 'pong') { // ping-pong in the lounge
