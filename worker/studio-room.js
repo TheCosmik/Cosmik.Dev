@@ -35,7 +35,7 @@ const cleanWear = (w) => (Array.isArray(w) && w.length === WEAR.length && w.ever
 const whole = (v, max) => Number.isInteger(v) && v >= 0 && v < max, isId = (v) => typeof v === 'string' && /^[0-9a-f]{8}$/.test(v);
 const things = (l, long, moved) => Array.isArray(l) && l.length > 0 && l.length <= 14 && l.every((t) => Array.isArray(t) && t.length === long
   && (moved ? isId(t[0]) && whole(t[1], 1e5) && whole(t[2], 1e6 + 1) && whole(t[3], 4) : whole(t[0], 1e5) && whole(t[1], 37) && whole(t[2], 8) && whole(t[3], 4) && whole(t[4], 1e6 + 1))
-  && nums(t.slice(-7, -4), 3, 4000) && nums(t.slice(-4), 4, 1.01));
+  && nums(t.slice(-7, -4), 3, 5000) && nums(t.slice(-4), 4, 1.01));
 
 // The game console in the game studio, see tv.js in the game. Who sits where, how a race starts, and where the karts are.
 const okId = (v) => v === 'me' || isId(v);
@@ -147,6 +147,10 @@ function cleanEvent(e) {
   if (e?.k === 'seat') return e.p === null ? { k: 'seat', p: null } : nums(e.p, 4, 4000) ? { k: 'seat', p: e.p } : null; // any other seat: where it is
   if (e?.k === 'tv') return cleanTv(e); // the game console
   if (e?.k === 'cu') return cleanCuckoo(e);
+  if (e?.k === 'wild') { // doors on the island of Drovna: one of them, or for someone new the ones that are not as they were
+    if (whole(e.d, 2000) && typeof e.on === 'boolean') return { k: 'wild', d: e.d, on: e.on };
+    return Array.isArray(e.l) && e.l.length > 0 && e.l.length <= 600 && e.l.every((v) => whole(v, 2000)) ? { k: 'wild', l: e.l } : null;
+  }
   if (e?.k === 'switch' && Number.isInteger(e.n) && e.n >= 0 && e.n < 50 && typeof e.on === 'boolean') return { k: 'switch', n: e.n, on: e.on }; // a lamp, or the chest
   if (e?.k === 'chair' && typeof e.on === 'boolean') return { k: 'chair', on: e.on }; // the big chair in My Office
   if (e?.k === 'sit' && Number.isInteger(e.s) && e.s >= -1 && e.s < 300) return { k: 'sit', s: e.s }; // a seat in the theater
@@ -164,7 +168,7 @@ function cleanEvent(e) {
   }
   if (e?.k === 'mend') return { k: 'mend' };
   if (e?.k === 'rubble' && ids(e.b, 200)) return { k: 'rubble', b: e.b };
-  if (e?.k === 'shot' && nums(e.b, 3, 100)) return { k: 'shot', b: e.b };
+  if (e?.k === 'shot' && nums(e.b, 3, 900)) return { k: 'shot', b: e.b };
   if (e?.k === 'lift' && [0, 1].includes(e.c) && whole(e.a, 10) && whole(e.b, 10)) return { k: 'lift', c: e.c, a: e.a, b: e.b };
   if (e?.k === 'feed' && nums(e.f, 3, 20) && num(e.x, 6)) return { k: 'feed', f: e.f, x: e.x };
   if (e?.k === 'punch' && typeof e.w === 'string' && /^[\w-]{1,40}\/\d{1,2}$/.test(e.w) && nums(e.d, 2, 1.01) && num(e.f, 1.4)) return { k: 'punch', w: e.w, d: e.d, f: e.f };
@@ -302,7 +306,7 @@ export class StudioRoom {
     }
     if (!me.name) return;
     if (m.t === 'p' && (nums(m.p, 4, 1e4) || nums(m.p, 5, 1e4))) {
-      const p = [[m.p[0], 245], [m.p[1], 220], [m.p[2], 1800]].map(([v, far]) => Math.max(-far, Math.min(far, v))).concat(m.p[3], [1, 2, 3, 4, 5, 6, 7].includes(m.p[4]) ? m.p[4] : 0); // the last number is the floor
+      const p = [[m.p[0], m.p[4] === 8 ? 800 : 245], [m.p[1], 220], [m.p[2], 1800]].map(([v, far]) => Math.max(-far, Math.min(far, v))).concat(m.p[3], [1, 2, 3, 4, 5, 6, 7, 8].includes(m.p[4]) ? m.p[4] : 0); // the last number is the floor
       ws.serializeAttachment({ ...me, p });
       this.others(ws, { t: 'p', id: me.id, p });
     } else if (m.t === 'ev') {
